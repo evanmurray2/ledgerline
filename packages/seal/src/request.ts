@@ -21,6 +21,8 @@ export const ACTION = {
   linkFinish: 'link-finish',
   /** Setting the recovery key's sign-in half (`authPub`, 4.2) in the Directory. */
   setRecoverySignIn: 'set-recovery-sign-in',
+  /** Turning on support access (D-124): a token that reads the bank links' data from the bank, for 30 days. */
+  supportOn: 'support-on',
 } as const;
 export type Action = (typeof ACTION)[keyof typeof ACTION];
 const ACTIONS: readonly string[] = Object.values(ACTION);

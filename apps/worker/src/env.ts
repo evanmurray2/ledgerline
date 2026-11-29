@@ -108,6 +108,8 @@ export interface Env {
   DROP_ROUTE?: (providerItemId: string) => Promise<void>;
   /** Inside a budget's Durable Object: watch a new bank's link token until the link is kept (seal/link-watch.ts). */
   WATCH_LINK?: (linkToken: string) => Promise<void>;
+  /** Inside a budget's Durable Object: its support access (seal/support.ts, D-124). */
+  SUPPORT?: import('./seal/support.js').SupportStore;
 }
 
 /**

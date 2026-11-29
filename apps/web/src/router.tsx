@@ -53,6 +53,7 @@ const CategoryEditSheet = lazyScreen(settings, 'CategoryEditSheet');
 const ConnectionsScreen = lazyScreen(settings, 'ConnectionsScreen');
 const DataScreen = lazyScreen(settings, 'DataScreen');
 const UsageScreen = lazyScreen(settings, 'UsageScreen');
+const SupportScreen = lazyScreen(settings, 'SupportScreen');
 const PayeesScreen = lazyScreen(settings, 'PayeesScreen');
 const RenamePayeeSheet = lazyScreen(settings, 'RenamePayeeSheet');
 const SettingsLayout = lazyScreen(settings, 'SettingsLayout');
@@ -516,6 +517,11 @@ const dataRoute = createRoute({
   validateSearch: returnSearch,
   component: DataScreen,
 });
+const supportRoute = createRoute({
+  getParentRoute: () => settingsRoute,
+  path: 'support',
+  component: SupportScreen,
+});
 const usageRoute = createRoute({
   getParentRoute: () => settingsRoute,
   path: 'usage',
@@ -568,6 +574,7 @@ const routeTree = rootRoute.addChildren([
     connectionsRoute,
     dataRoute,
     usageRoute,
+    supportRoute,
     signInRoute,
     usersRoute,
   ]),

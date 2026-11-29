@@ -372,6 +372,18 @@ export const ReportsView = z.object({
 });
 export type ReportsView = z.infer<typeof ReportsView>;
 
+// ---------------------------------------------------------------- support access (D-124)
+
+/** Settings → Support access: whether a support token is in force, until when, and when it last read. */
+export const SupportView = z.object({
+  on: z.boolean(),
+  expiresAt: z.string().nullable(),
+  lastUsedAt: z.string().nullable(),
+  /** Only in the answer that turns it on: shown once, never kept by the app. */
+  token: z.string().optional(),
+});
+export type SupportView = z.infer<typeof SupportView>;
+
 // ---------------------------------------------------------------- ops
 
 export const HealthView = z.object({

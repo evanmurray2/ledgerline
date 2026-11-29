@@ -398,6 +398,12 @@ export class Directory extends DurableObject<Env> {
     return r ? String(r.id) : null;
   }
 
+  /** Whether a budget exists: a support token names its budget, and only a known one is asked (D-124). */
+  async knowsBudget(id: string): Promise<boolean> {
+    this.ready();
+    return this.ctx.storage.sql.exec(`SELECT 1 FROM budget WHERE id = ?`, id).toArray().length > 0;
+  }
+
   /** The ops token's health check: its budget, and the idle accounts' counts (store/idle-accounts.ts). */
   async opsHealth(): Promise<{ budgetId: string | null; idle: IdleCounts }> {
     return { budgetId: await this.firstBudget(), idle: idleCounts(this.ctx.storage.sql) };

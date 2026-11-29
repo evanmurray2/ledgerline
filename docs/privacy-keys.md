@@ -553,7 +553,7 @@ The server relays every message. It must commit to an `addPub` before it sees `n
 
 ## 11. Requests signed with the budget's key
 
-Some requests to the server must come from a holder of the budget key, not only from a session (`docs/privacy.md` 5.2, 5.5): storing a new signing or inbox public key (a write to the log with a key change), asking for a link token, finishing a new bank's link, removing a bank, deleting the account, starting to delete the readable copy, and setting the recovery key's sign-in half. A stolen session with a fresh passkey check can do none of these alone.
+Some requests to the server must come from a holder of the budget key, not only from a session (`docs/privacy.md` 5.2, 5.5): storing a new signing or inbox public key (a write to the log with a key change), asking for a link token, finishing a new bank's link, removing a bank, deleting the account, starting to delete the readable copy, setting the recovery key's sign-in half, and turning on support access (`support-on`, D-124). A stolen session with a fresh passkey check can do none of these alone.
 
 ```
 signature = Ed25519(signPriv_v, "ledgerline/v1/request" || str(budgetId) || u32(v) || str(action)

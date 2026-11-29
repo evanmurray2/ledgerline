@@ -13,5 +13,6 @@ export function signedActionFor(method: string, path: string, body: unknown): Ac
   if (/^\/api\/settings\/connections\/[^/]+\/remove$/.test(p)) return ACTION.removeBank;
   if (p === '/api/settings/security/delete-account') return ACTION.deleteAccount;
   if (p === '/api/settings/security/recovery-key') return ACTION.setRecoverySignIn;
+  if (p === '/api/settings/support') return ACTION.supportOn;
   return null;
 }

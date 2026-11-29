@@ -9,6 +9,7 @@ import { RESTING, restsDuring } from '../sync/breaker.js';
 import { SIGNUP_PATH, gatedOptions } from '../routes/signup.js';
 import { signedHeaders } from '../http/signed-request.js';
 import { linkRouteKey, linkTokenHash } from '../seal/link-watch.js';
+import { SUPPORT_HEADER, supportTokenBudget } from '../seal/support.js';
 
 /**
  * After the Directory says the app is resting (95% of a daily limit), this isolate refuses the same requests itself
@@ -77,6 +78,15 @@ export async function routeApi(req: Request, env: Env): Promise<Response> {
     if (!res.ok) return res;
     // The idle accounts are the Directory's: added to the store's answer (HealthView.idleAccounts).
     return json({ ...((await res.json()) as object), idleAccounts: idle }, res.status);
+  }
+
+  // A support token (seal/support.ts, D-124): read-only paths of the budget it names, which must exist.
+  const support = req.headers.get(SUPPORT_HEADER);
+  if (support !== null && path.startsWith('/api/support/')) {
+    if (req.method !== 'GET') return json({ error: 'forbidden', message: 'You can’t open this.' }, 403);
+    const id = supportTokenBudget(support);
+    if (!id || !(await dir.knowsBudget(id))) return json({ error: 'unauthorized' }, 401);
+    return store(id).support(req, id);
   }
 
   // Everything else: who is asking, then their own budget. A request with no session cookie can't be anyone,

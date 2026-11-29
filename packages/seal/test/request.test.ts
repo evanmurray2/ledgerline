@@ -160,6 +160,7 @@ describe('a signed request', () => {
       'delete-account',
       'link-finish',
       'set-recovery-sign-in',
+      'support-on',
     ]);
     for (const retired of RETIRED_ACTIONS) expect(names).not.toContain(retired);
     const c = newChallenge();

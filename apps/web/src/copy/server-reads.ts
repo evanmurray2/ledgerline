@@ -5,6 +5,7 @@ const SERVER_READS = [
   /^\/api\/auth\//,
   /^\/api\/settings\/connections$/,
   /^\/api\/settings\/security/,
+  /^\/api\/settings\/support$/,
 ];
 
 /** True for a read only the server can answer (a path, with or without its query). */
