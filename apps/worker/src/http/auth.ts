@@ -110,5 +110,7 @@ export function needsRecentPasskey(method: string, path: string): boolean {
   // The challenge for a signed request writes nothing; the request it is for asks for the check.
   if (path === '/api/settings/security/request-challenge') return false;
   if (SYNC_NOW.test(path)) return false;
+  // Turning on support access (D-124) asks for the check; turning it off doesn't.
+  if (path === '/api/settings/support') return method === 'POST';
   return path.startsWith('/api/settings/connections') || path.startsWith('/api/settings/security/');
 }

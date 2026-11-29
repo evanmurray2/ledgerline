@@ -47,14 +47,18 @@ public. Code sent to one person once leaves no trace anyone else can see_ (`docs
   move (`raw_page`, `bank_event`, `bank_txn`) was in the old tables, now dropped; Cloudflare's 30-day history still
   holds it until 30 days after the drop (claim 2).
 - **Limit:** Plaid sees the bank data (4.1). It is in the Worker's memory between Plaid's answer and the seal, where
-  Cloudflare could see it too. A changed Worker could alter or keep it (4.4).
+  Cloudflare could see it too. A changed Worker could alter or keep it (4.4). While you turn on Settings → Support
+  access (D-124), the server also passes what Plaid holds for your bank links, read live, to whoever holds the support
+  code; it keeps none of it (`apps/worker/src/seal/support.ts`).
 - **Backed by:** our word.
 
-### 4. "We do keep the key to your bank link. We use it only to fetch your bank data and to repair or remove the link. It means we could fetch your bank data again."
+### 4. "We do keep the key to your bank link. We use it only to fetch your bank data, to repair or remove the link, and, while you turn on support access, to read it for the support code's holder. It means we could fetch your bank data again."
 
 - **True now.** The token is in `bank_link`, encrypted under `TOKEN_KEYS`. A locked budget's server uses it to fetch
   (`seal/fetch-job.ts`), for repair (Plaid's update mode) and to remove the link at Plaid (`/item/remove`,
-  `seal/sealed-routes.ts`; the delete job, `store/account-life.ts`). Removing a bank forgets the token.
+  `seal/sealed-routes.ts`; the delete job, `store/account-life.ts`). Removing a bank forgets the token. With support
+  access on, a support code's request reads Plaid's `/item/get`, `/accounts/get` and `/transactions/get` with it
+  (`seal/support.ts`, D-124).
 - **Limit:** linking and removing in a locked budget are tested with a fake Plaid only, never against Plaid itself.
 - **Build plan:** "Banks of a locked budget".
 - **Backed by:** our word.

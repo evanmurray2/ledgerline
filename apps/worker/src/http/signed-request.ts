@@ -41,6 +41,7 @@ export function signedActionOf(method: string, path: string): Action | null {
   if (/^\/api\/settings\/connections\/[^/]+\/remove$/.test(path)) return ACTION.removeBank;
   if (path === '/api/settings/security/delete-account') return ACTION.deleteAccount;
   if (path === '/api/settings/security/recovery-key') return ACTION.setRecoverySignIn;
+  if (path === '/api/settings/support') return ACTION.supportOn;
   // A write to the log: signed when it holds a key change, which stores a new signing key and new inbox keys
   // (seal/log-routes.ts asks for it then). One signature over the body covers both, so `store-inbox-key` is
   // never asked: no request stores an inbox key alone.
@@ -59,6 +60,7 @@ const ASKABLE: readonly string[] = [
   ACTION.removeBank,
   ACTION.deleteAccount,
   ACTION.setRecoverySignIn,
+  ACTION.supportOn,
 ];
 export const isAskable = (a: unknown): a is Action => typeof a === 'string' && ASKABLE.includes(a);
 

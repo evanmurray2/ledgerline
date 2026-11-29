@@ -40,6 +40,7 @@ Last changed: November 13, 2026.
 | **(owner reads)** What your banks send through Plaid                | Ledgerline's server, locked at once   | Only your devices                                |
 | **(owner reads)** The copy of your budget from before it was locked | Ledgerline's server, readable         | Whoever runs Ledgerline, until it is deleted     |
 | The key to each bank link                                           | Ledgerline's server, locked           | The server, which uses it to fetch               |
+| **(owner reads)** What your banks send, while support access is on  | Plaid, read live, never kept          | Whoever holds the support code you made          |
 | A copy of your budget on each device you use                        | That device, locked with your passkey | You                                              |
 | Your passkeys' and devices' names, and when each last signed in     | Ledgerline's server                   | Whoever runs Ledgerline                          |
 | **(owner reads)** Facts about your locked budget, listed below      | Ledgerline's server                   | Whoever runs Ledgerline                          |
@@ -69,7 +70,9 @@ the owner's, has an email address from before sign-up stopped asking for one.
   password. Plaid fetches your transactions and keeps them under its own policy, which is separate from this one.
   Plaid may ask you for a phone number. That is between you and Plaid. **(owner reads)** Ledgerline's server asks
   Plaid for your bank updates, in the background, with the key to your bank link. It locks each update for your
-  devices as it arrives. This means Ledgerline could ask Plaid for your bank data again.
+  devices as it arrives. This means Ledgerline could ask Plaid for your bank data again. **(owner reads)** If you turn
+  on Settings → Support access, whoever holds the support code can read what Plaid holds for your bank links, for 30
+  days or until you turn it off. It can't read or change your budget.
 - Nobody else. The app loads no outside code.
 
 ## What Ledgerline does not do

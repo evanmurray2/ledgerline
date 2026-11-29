@@ -25,6 +25,7 @@ import { monthLabel } from '../lib/dates';
 import { useScreen } from '../lib/common';
 import { usage } from '../usage/tracker';
 import { Page, RowLink } from './settings/common';
+import { supportMeta, useSupport } from './settings/Support';
 
 // ------------------------------------------------------------------ layout
 
@@ -40,11 +41,14 @@ const SECTIONS: { id: string; name: string; to: string }[] = [
 const POLICY_META = 'What Ledgerline keeps and who can read it';
 /** Admins, once there is anyone else or sign-up is on (D-75). */
 const USERS = { id: 'users', name: 'Users', to: '/settings/users' };
+/** Whoever links banks (D-75, D-124). */
+const SUPPORT = { id: 'support', name: 'Support access', to: '/settings/support' };
 
 function useSectionMeta() {
   const conns = useConnections().data;
   const session = useSession().data;
   const security = useSecurity();
+  const support = useSupport();
   // Users who can't link banks never see a link count (D-75).
   const canLink = session?.canLinkBanks !== false;
   const payees = usePayees().data;
@@ -69,8 +73,14 @@ function useSectionMeta() {
     usage: 'Taps and timings this device recorded',
     users: 'Who has an account · turn one off',
     'sign-in': signInMeta(security.data),
+    support: supportMeta(support.data),
   };
-  return { text, repair: needRepair.length > 0, users: security.data?.usersScreen === true };
+  return {
+    text,
+    repair: needRepair.length > 0,
+    users: security.data?.usersScreen === true,
+    support: canLink,
+  };
 }
 
 export function SettingsLayout() {
@@ -93,7 +103,7 @@ export function SettingsLayout() {
           aria-label="Settings sections"
           className="flex w-[260px] shrink-0 flex-col gap-1 overflow-y-auto border-r border-line bg-surface p-3"
         >
-          {[...SECTIONS, ...(meta.users ? [USERS] : [])].map((s) => {
+          {[...SECTIONS, ...(meta.support ? [SUPPORT] : []), ...(meta.users ? [USERS] : [])].map((s) => {
             const on = s.id === active;
             return (
               <Link
@@ -267,6 +277,14 @@ function SettingsHome() {
             meta={meta.text['sign-in'] ?? ''}
             track="settings.sign_in"
           />
+          {meta.support && (
+            <RowLink
+              to="/settings/support"
+              name="Support access"
+              meta={meta.text.support ?? ''}
+              track="settings.support"
+            />
+          )}
         </Card>
         {meta.users && (
           <>
@@ -357,3 +375,4 @@ export { UsersScreen } from './settings/People';
 export { DataScreen } from './settings/Data';
 export { UsageScreen } from './settings/UsageFile';
 export { SignInSettingsScreen } from './settings/SignIn';
+export { SupportScreen } from './settings/Support';

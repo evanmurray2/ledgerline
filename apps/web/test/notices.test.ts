@@ -211,6 +211,8 @@ describe('the requests a locked budget signs', () => {
     expect(signedActionFor('POST', `${p}/con_1/refresh`, {})).toBeNull();
     expect(signedActionFor('POST', '/api/cutover/purge', undefined)).toBeNull();
     expect(signedActionFor('POST', '/api/settings/security/delete-account', {})).toBe(ACTION.deleteAccount);
+    expect(signedActionFor('POST', '/api/settings/support', {})).toBe(ACTION.supportOn);
+    expect(signedActionFor('DELETE', '/api/settings/support', undefined)).toBeNull();
     expect(signedActionFor('POST', '/api/settings/security/recovery-key', {})).toBe(ACTION.setRecoverySignIn);
     expect(signedActionFor('GET', '/api/settings/security/recovery-key', undefined)).toBeNull();
   });

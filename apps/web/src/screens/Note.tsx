@@ -50,6 +50,7 @@ const SCREEN_NAMES: Record<string, string> = {
   'settings.connections': 'Settings · Bank connections',
   'settings.data': 'Settings · Backup and export',
   'settings.usage': 'Settings · Usage file',
+  'settings.support': 'Settings · Support access',
   'settings.sign-in': 'Settings · Sign-in and devices',
   'settings.signin': 'Settings · Sign-in and devices',
   'settings.users': 'Settings · Users',

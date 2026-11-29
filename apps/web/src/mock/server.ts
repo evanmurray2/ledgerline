@@ -231,6 +231,7 @@ export class MockServer {
   lastMutationHeaders: Record<string, string> | null = null;
   usageEvents: unknown[] = [];
   notes: unknown[] = [];
+  support: { expiresAt: string } | null = null;
   private signIns = SIGN_INS();
   private passkeys = [
     { id: 'pk_mock', name: 'iPhone', createdAt: '2026-10-31T18:00:00Z', lastUsedAt: '2026-11-14T08:00:00Z' },
@@ -389,6 +390,19 @@ export class MockServer {
     switch (`${method} ${path}`) {
       case 'GET /api/auth/status':
         return { signedIn: true, hasPasskey: true, setupOpen: false };
+      case 'GET /api/settings/support':
+        return { on: !!this.support, expiresAt: this.support?.expiresAt ?? null, lastUsedAt: null };
+      case 'POST /api/settings/support':
+        this.support = { expiresAt: new Date(Date.now() + 30 * 86_400_000).toISOString() };
+        return {
+          on: true,
+          expiresAt: this.support.expiresAt,
+          lastUsedAt: null,
+          token: `lls_mock_${'A'.repeat(43)}`,
+        };
+      case 'DELETE /api/settings/support':
+        this.support = null;
+        return { on: false, expiresAt: null, lastUsedAt: null };
       case 'GET /api/settings/security':
         return {
           passkeys: this.passkeys,

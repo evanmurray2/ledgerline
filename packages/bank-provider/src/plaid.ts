@@ -363,6 +363,32 @@ export class PlaidProvider implements BankDataProvider {
     return { body: bytes, nextCursor, hasMore };
   }
 
+  /**
+   * Support access (D-124): Plaid's own answer to one read-only call, as text and never parsed, with its HTTP status
+   * (an error answer is passed on too). `transactions` is `/transactions/get`: what Plaid holds for the dates now,
+   * pending rows included, apart from what `/transactions/sync` has sent.
+   */
+  async supportRead(
+    accessToken: string,
+    what: 'item' | 'accounts' | 'transactions',
+    o: { start?: string; end?: string; offset?: number; count?: number; accountIds?: string[] } = {},
+  ): Promise<{ status: number; body: string }> {
+    const body: Record<string, unknown> = { access_token: accessToken };
+    if (what === 'transactions') {
+      body.start_date = o.start;
+      body.end_date = o.end;
+      body.options = {
+        count: o.count ?? 100,
+        offset: o.offset ?? 0,
+        include_original_description: true,
+        ...(o.accountIds?.length ? { account_ids: o.accountIds } : {}),
+      };
+    }
+    const path = what === 'item' ? '/item/get' : what === 'accounts' ? '/accounts/get' : '/transactions/get';
+    const res = await this.call(path, body);
+    return { status: res.status, body: await res.text() };
+  }
+
   parsePage(body: string): SyncPage {
     return parsePlaidSyncPage(body);
   }

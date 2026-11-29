@@ -1230,6 +1230,7 @@ const SEALED_SERVER = [
   /^\/api\/settings\/connections\/(link-token|link-finish|refresh)$/,
   /^\/api\/settings\/connections\/[^/]+\/(refresh|remove)$/,
   /^\/api\/(usage|notes|identity-alert)$/,
+  /^\/api\/settings\/support$/,
 ];
 export const sealedServerPath = (path: string): boolean =>
   SEALED_SERVER.some((r) => r.test(path.split('?')[0]!));

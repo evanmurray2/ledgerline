@@ -24,6 +24,7 @@ import { finishNewLink } from './link-watch.js';
 import { abandonSealedRun } from './run-steps.js';
 import { isSealedStore } from './start.js';
 import { TRY_AGAIN } from '../http/errors.js';
+import { supportSettings } from './support.js';
 
 export const sealedApi = new Hono<AppEnv>();
 
@@ -351,6 +352,9 @@ sealedApi.post('/identity-alert', (c) => c.json({ ok: true }));
 // The server keeps no notes about a locked budget.
 sealedApi.post('/notes', () => no(409, 'sealed', 'Notes can’t be sent from a locked budget yet.'));
 
+// Settings → Support access (seal/support.ts, D-124).
+sealedApi.route('/', supportSettings);
+
 sealedApi.onError((_e, c) => c.json({ error: 'internal', message: TRY_AGAIN }, 500));
 
 /** The paths this answers for a sealed budget (store/budget-store.ts routes them here). */
@@ -360,5 +364,6 @@ export function sealedPath(method: string, path: string): boolean {
   if (/^\/api\/settings\/connections\/(refresh|link-token|link-finish|[^/]+\/(refresh|remove))$/.test(path))
     return method === 'POST';
   if (path === '/api/usage') return method === 'POST' || method === 'DELETE';
+  if (path === '/api/settings/support') return ['GET', 'POST', 'DELETE'].includes(method);
   return method === 'POST' && ['/api/identity-alert', '/api/notes'].includes(path);
 }

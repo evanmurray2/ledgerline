@@ -5,6 +5,7 @@ import {
   AuthStatus,
   DeviceLink,
   SecurityView,
+  SupportView,
   AccountsView,
   ActivityView,
   AssignView,
@@ -125,6 +126,10 @@ export const api = {
   loginOptions: () => post('/api/auth/login/options', PasskeyGetOptions),
   loginVerify: (body: { response: unknown }) => post('/api/auth/login/verify', Ok, body),
   security: () => get('/api/settings/security', SecurityView),
+  // Settings → Support access (D-124): on with the budget's signature (api/signed-paths.ts), off at once.
+  support: () => get('/api/settings/support', SupportView),
+  supportOn: () => post('/api/settings/support', SupportView, {}),
+  supportOff: () => del('/api/settings/support', SupportView),
   deviceLink: () => post('/api/settings/security/device-link', DeviceLink),
   // Adding a device with its own passkey to a locked budget: the server's relay (docs/privacy-keys.md section 10).
   deviceAddState: () => get('/api/settings/security/device-add', DeviceAddState),

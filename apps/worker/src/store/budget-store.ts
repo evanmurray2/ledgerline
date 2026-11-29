@@ -48,6 +48,13 @@ import { answering } from './body.js';
 import { UsageCounter } from './shares.js';
 import { DISABLED_KEY, budgetInfo, removeBanks, setDisabled, wipeStore } from './account-life.js';
 import { TRY_AGAIN } from '../http/errors.js';
+import {
+  SUPPORT_HEADER,
+  SUPPORT_KEY,
+  supportApi,
+  supportTokenGood,
+  type SupportState,
+} from '../seal/support.js';
 
 /** Whether this store reports its usage for fair use (store/shares.ts), as the Directory last said. */
 const COUNT_KEY = 'count_usage';
@@ -70,6 +77,7 @@ export class BudgetStore extends DurableObject<Env> {
   private cachedBudgetId: string | null = null;
   private logApp: Hono<AppEnv> | null = null;
   private sealedApp: Hono<AppEnv> | null = null;
+  private supportApp: Hono<AppEnv> | null = null;
   private startApp: Hono<AppEnv> | null = null;
   private readonly usage: UsageCounter;
   /** Fair use: whether to report usage; null until read from storage or set by a request. */
@@ -135,6 +143,29 @@ export class BudgetStore extends DurableObject<Env> {
       this.counting = null;
     }
     return r;
+  }
+
+  /**
+   * A support token's request (seal/support.ts, D-124): read-only, for a locked budget only, and only with the token
+   * in force. The router has checked the budget exists; the token must also name this one.
+   */
+  async support(request: Request, budgetId: string): Promise<Response> {
+    this.ready();
+    const no = () => Response.json({ error: 'unauthorized' }, { status: 401 });
+    if (!this.sealed() || budgetId !== (await this.budgetId().catch(() => null))) return no();
+    const s = (await this.ctx.storage.get<SupportState>(SUPPORT_KEY)) ?? null;
+    const now = Date.now();
+    if (s && now >= s.expiresAt) await this.ctx.storage.delete(SUPPORT_KEY);
+    if (!(await supportTokenGood(request.headers.get(SUPPORT_HEADER) ?? '', s, now))) return no();
+    await this.ctx.storage.put(SUPPORT_KEY, { ...s!, lastUsedAt: now });
+    this.supportApp ??= withCaller((app) => app.route('/api', supportApi));
+    return this.serve(this.supportApp, request, {
+      userId: 'support',
+      budgetId,
+      email: '',
+      sessionId: '',
+      verifiedAt: 0,
+    });
   }
 
   /** Called by the deploy smoke test and the daily check; running it applies pending migrations. */
@@ -408,6 +439,13 @@ export class BudgetStore extends DurableObject<Env> {
           state: { itemId, connectionId },
           runAt: now(),
         });
+      },
+      SUPPORT: {
+        read: async () => (await this.ctx.storage.get<SupportState>(SUPPORT_KEY)) ?? null,
+        write: async (s: SupportState | null) => {
+          if (s) await this.ctx.storage.put(SUPPORT_KEY, s);
+          else await this.ctx.storage.delete(SUPPORT_KEY);
+        },
       },
       DROP_ROUTE: async (itemId: string) => {
         // Now, or by a job until the Directory answers.
