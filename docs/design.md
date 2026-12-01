@@ -89,7 +89,7 @@ Item budget rules:
 - All development, CI and preview environments use **Sandbox only**. Production credentials exist only in the production Worker.
 - Broken connections are repaired with Link **update mode**, which reuses the Item instead of creating a new one.
 - The Connections screen shows a "7 of 10 Items used" meter and a confirm step before opening Link in Production.
-- Avoid per-request products: use `/accounts/get` (free) for cached balances, not `/accounts/balance/get`, and `/transactions/sync` rather than `/transactions/refresh`.
+- Avoid per-request products: use `/accounts/get` (free) for cached balances, not `/accounts/balance/get`, and `/transactions/sync` rather than `/transactions/refresh` (now used by Fetch now, D-125).
 
 **The port.** Every adapter implements one interface and emits normalized types; nothing outside the adapter sees Plaid field names.
 
@@ -117,6 +117,8 @@ Normalized amounts are signed integers in minor units (cents) with **outflow neg
 Because the projection is derived, it can be rebuilt from events at any time, which is also how schema changes to it are migrated.
 
 **History window (set once per Item).** Plaid's `days_requested` is fixed when an Item is created, and changing it means a new Item, which the 10-Item cap makes expensive. Decision: **180 days**, enough for payee learning, rule previews and drift checks; older history comes from the CSV history import. The value lives in config and a test asserts it is passed to every Production Link session.
+
+> **Now:** Fetch now also asks Plaid to check the bank (`/transactions/refresh`), at most once an hour per link; it is free on Plaid Trial (D-125).
 
 **When data updates.** Plaid checks each bank on its own schedule, one to four times a day depending on the bank and account type. When it finds changes, it sends a `SYNC_UPDATES_AVAILABLE` webhook, and the Worker syncs that connection within a minute. A cron backstop runs every 4 hours and syncs any connection without a successful sync in the last 4 hours, in case a webhook is missed or a sync failed. Pull-to-refresh (or Refresh on desktop) syncs right away, but it only fetches what Plaid has already collected. Forcing Plaid to contact the bank (`/transactions/refresh`) is not used: Plaid's own checks are frequent enough for a budget, and each forced refresh adds API calls and sync work. Balances come from the same sync via `/accounts/get`, so they are as fresh as the last check. Each account shows its "synced" time.
 

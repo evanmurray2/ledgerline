@@ -137,11 +137,18 @@ export async function addCategory(page: Page, name: string) {
 
 /** The app is shown again after a moment in the background, as when the person comes back to it. */
 export async function comeBack(page: Page) {
-  for (const state of ['hidden', 'visible'])
-    await page.evaluate((s) => {
-      Object.defineProperty(document, 'visibilityState', { value: s, configurable: true });
-      document.dispatchEvent(new Event('visibilitychange'));
-    }, state);
+  try {
+    for (const state of ['hidden', 'visible'])
+      await page.evaluate((s) => {
+        Object.defineProperty(document, 'visibilityState', { value: s, configurable: true });
+        document.dispatchEvent(new Event('visibilitychange'));
+      }, state);
+  } catch (e) {
+    // The page moved on while it was asked (a bank link's return goes /link-done, then /setup/link): the new page
+    // loads as if shown again, and a polling caller asks again.
+    if (!String(e).includes('Execution context was destroyed')) throw e;
+    await page.waitForLoadState();
+  }
 }
 
 /** The copy this device keeps in IndexedDB: whether it has a saved blob, and whether any of it reads plain. */

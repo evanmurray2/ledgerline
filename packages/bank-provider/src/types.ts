@@ -156,6 +156,8 @@ export interface BankDataProvider {
   fetchSyncPage(conn: Connection, cursor: string | null, count: number): Promise<StagedPage>;
   parsePage(body: string): SyncPage;
   getAccounts(conn: Connection): Promise<ProviderAccount[]>;
+  /** Asks the provider to check the bank now; news then comes by webhook. Gives no data. */
+  refreshTransactions?(conn: Connection): Promise<void>;
   getHoldings?(conn: Connection): Promise<ProviderHolding[]>;
   getLiabilities?(conn: Connection): Promise<ProviderLiability[]>;
   /** The bank an Item is at; its name is null when the provider can't say it. */

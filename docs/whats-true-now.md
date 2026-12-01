@@ -32,6 +32,7 @@ One line per entry; add yours at the end of its list. This file merges with `mer
 - **Restore:** a point-in-time restore was a runbook step that the server ran (D-77). Now the server can't restore a locked budget, because it never has the key; its devices hold it. The restore route and its runbook steps were removed with D-102 (`docs/runbooks/restore.md`).
 - **Full backup:** Settings → Backup and export downloaded the server's dump (`GET /api/export/dump`). Now the route is gone (D-102); a backup made on the device, after a passkey prompt, replaces it (`docs/privacy.md` 5.8, D-99).
 - **Bank data on the server:** each sync kept Plaid's pages and the bank log readable (`raw_page`, `bank_event`). Now, for a locked budget, each page is sealed for the devices the moment it arrives and the run is signed (`seal/runs.ts`, `seal/fetch-job.ts`); what came before the move went with the old tables, which one store migration dropped (D-106).
+- **Forcing a bank check:** the design said `/transactions/refresh` is not used. Now Fetch now also asks Plaid to check the bank, at most once an hour per link; free on Plaid Trial. D-125 (`docs/decisions/D-125-fetch-now-checks-the-bank.md`).
 
 ## Sync spec (`docs/sync-spec.md`)
 

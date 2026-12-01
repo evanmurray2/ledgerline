@@ -64,6 +64,29 @@ describe('Plaid adapter', () => {
     await expect(p.removeItem('gone')).resolves.toBeUndefined();
   });
 
+  it('asks Plaid to check the bank with /transactions/refresh, and throws what Plaid refuses', async () => {
+    const asked: { url: string; body: Record<string, unknown> }[] = [];
+    let answer = new Response(JSON.stringify({ request_id: 'r' }), { status: 200 });
+    const p = new PlaidProvider({
+      clientId: 'id',
+      secret: 'secret',
+      env: 'sandbox',
+      fetch: async (url, init) => {
+        asked.push({ url: String(url), body: JSON.parse(String(init?.body)) as Record<string, unknown> });
+        return answer;
+      },
+    });
+    const conn = { id: 'con_1', accessToken: 'access-sandbox-1', providerItemId: 'item-1' };
+    await p.refreshTransactions(conn);
+    expect(asked[0]!.url).toBe('https://sandbox.plaid.com/transactions/refresh');
+    expect(asked[0]!.body).toMatchObject({ access_token: 'access-sandbox-1' });
+    answer = new Response(JSON.stringify({ error_code: 'PRODUCTS_NOT_SUPPORTED' }), { status: 400 });
+    await expect(p.refreshTransactions(conn)).rejects.toMatchObject({
+      code: 'PRODUCTS_NOT_SUPPORTED',
+      retryable: false,
+    });
+  });
+
   it('parses a sync page into normalized events with raw paths', () => {
     const body = JSON.stringify({
       added: [

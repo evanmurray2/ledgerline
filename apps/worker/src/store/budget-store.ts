@@ -25,6 +25,7 @@ import {
   type FetchDeps,
 } from '../seal/fetch-job.js';
 import { sealedApi, sealedPath } from '../seal/sealed-routes.js';
+import { BANK_CHECK, bankCheckHandler, queueBankChecks } from '../seal/bank-check.js';
 import { startApi } from '../seal/start-routes.js';
 import { runDeps, workerKeys, type WorkerKeys } from '../seal/runs.js';
 import {
@@ -232,8 +233,12 @@ export class BudgetStore extends DurableObject<Env> {
           r.ok &&
           request.method === 'POST' &&
           /\/connections\/(([^/]+\/)?refresh|link-finish)$/.test(path)
-        )
+        ) {
           await this.queueAsked();
+          // Fetch now also asks Plaid to check the bank (seal/bank-check.ts, D-125).
+          const one = /\/connections\/([^/]+)\/refresh$/.exec(path);
+          if (one || path.endsWith('/connections/refresh')) await this.queueChecks(one ? one[1]! : null);
+        }
         return r;
       }
       // The bank's news about a sealed budget's link starts a sealed fetch (seal/fetch-job.ts). The Worker checked
@@ -359,6 +364,20 @@ export class BudgetStore extends DurableObject<Env> {
     const runs = (await this.fetchDeps()).runs;
     for (const l of asked.results) await queueSealedFetch(runs, this.enqueue, l.id, Date.now());
     await this.runner.scheduleNext(Date.now());
+  }
+
+  /** A bank check for one link (by its connection id) or for every link that may fetch, now (seal/bank-check.ts). */
+  private async queueChecks(connectionId: string | null): Promise<void> {
+    const links = await this.db
+      .prepare(
+        `SELECT id FROM bank_link WHERE mac IS NOT NULL AND provider = 'plaid' AND status = 'ok'
+           AND (?1 IS NULL OR connection_id = ?1) ORDER BY id`,
+      )
+      .bind(connectionId === null ? null : decodeURIComponent(connectionId))
+      .all<{ id: string }>();
+    const ids = links.results.map((l) => l.id);
+    if ((await queueBankChecks(this.db, this.enqueue, ids, Date.now())).length)
+      await this.runner.scheduleNext(Date.now());
   }
 
   /** When this instance last noted that a person opened the sealed budget (seal/fetch-job.ts noteOpened). */
@@ -544,6 +563,7 @@ export class BudgetStore extends DurableObject<Env> {
         this.sealed() ? h(job, now) : Promise.resolve({ done: true });
     const known: Record<string, Handler> = {
       [SEALED_FETCH]: sealedOnly(async (job, now) => sealedFetchHandler(await this.fetchDeps())(job, now)),
+      [BANK_CHECK]: sealedOnly(async (job, now) => bankCheckHandler(await this.fetchDeps())(job, now)),
       [SEALED_BACKSTOP]: sealedOnly(async (job, now) =>
         sealedBackstopHandler((await this.fetchDeps()).runs, this.enqueue)(job, now),
       ),
