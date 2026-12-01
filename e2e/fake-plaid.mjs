@@ -161,6 +161,10 @@ const server = createServer((req, res) => {
       case '/accounts/get':
         if (!item() || item().removed) return plaidError(res, 'ITEM_NOT_FOUND');
         return json(res, 200, { accounts: ACCOUNTS, request_id: 'e2e' });
+      case '/transactions/refresh':
+        // A bank check (D-125): Plaid answers at once and sends any news later by webhook. The fake has none.
+        if (!item() || item().removed) return plaidError(res, 'ITEM_NOT_FOUND');
+        return json(res, 200, { request_id: 'e2e' });
       case '/liabilities/get':
         if (!item() || item().removed) return plaidError(res, 'ITEM_NOT_FOUND');
         return json(res, 200, { accounts: ACCOUNTS, liabilities: { credit: [] }, request_id: 'e2e' });

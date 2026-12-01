@@ -348,6 +348,15 @@ export class PlaidProvider implements BankDataProvider {
     }
   }
 
+  /**
+   * Asks Plaid to check the bank now (`/transactions/refresh`), besides its own checks one to four times a day. It
+   * gives no data: when the check finds news, Plaid sends its usual webhook, and the fetch job gets it. Free on the
+   * Trial plan, which includes Transactions Refresh (D-125); billed per call on paid plans.
+   */
+  async refreshTransactions(conn: Connection): Promise<void> {
+    await this.json('/transactions/refresh', { access_token: conn.accessToken });
+  }
+
   async fetchSyncPage(conn: Connection, cursor: string | null, count: number): Promise<StagedPage> {
     const body: Record<string, unknown> = {
       access_token: conn.accessToken,
