@@ -233,7 +233,8 @@ export function BudgetScreen() {
     );
   if (!b) return <Loading />;
 
-  const empty = allAssignedZero(b) && b.cards.every((c) => c.available === 0);
+  // Nothing assigned yet. A card's payment category can hold money already: the starting debt (D-126).
+  const empty = allAssignedZero(b) && b.cards.every((c) => c.assigned === 0);
   const targetsSearch = { month: month === b.currentMonth ? undefined : month };
   // This month's "has started" card: it decides itself whether to show (nothing assigned yet, or just filled).
   const newMonth = month === b.currentMonth && !empty;

@@ -141,7 +141,8 @@ describe('Budget', () => {
 
   it('first budget state asks to give the money a job', async () => {
     renderAt('/budget', 'empty');
-    await text(/Give your \$22,164\.46 a job/);
+    // The cards' starting debt ($1,687.30) is in their payment categories already (D-126).
+    await text(/Give your \$20,477\.16 a job/);
   });
 });
 

@@ -78,13 +78,14 @@ test('Needs attention: a Short card shows under Card payments, and Fund covers i
   await page.getByRole('button', { name: 'Cover $18.25 for Dining out' }).click();
   await expect(page.getByText('Covering Dining out covers this card too')).toHaveCount(0);
 
-  // A new budget: card debt from before the start has no money set aside yet.
+  // A new budget: card debt from before the start is set aside already (D-126), so Sapphire, with no purchases in
+  // the budget yet, isn't short. Freedom's October purchases had no money in their categories, so it is.
   await page.goto('/budget?mock=empty&view=attention');
   await expect(page.getByRole('heading', { name: 'Card payments' })).toBeVisible();
-  await page.getByRole('button', { name: 'Fund $842.17 for Sapphire Preferred' }).click();
-  await expect(page.getByText('Added $842.17 from Ready to Assign')).toBeVisible();
   await expect(page.getByRole('button', { name: /for Sapphire Preferred/ })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Fund $214.88 for Freedom Unlimited' })).toBeVisible();
+  await page.getByRole('button', { name: 'Fund $27.58 for Freedom Unlimited' }).click();
+  await expect(page.getByText('Added $27.58 from Ready to Assign')).toBeVisible();
+  await expect(page.getByRole('button', { name: /for Freedom Unlimited/ })).toHaveCount(0);
 });
 
 test('Fund all funds every underfunded category at once', async ({ page }) => {
