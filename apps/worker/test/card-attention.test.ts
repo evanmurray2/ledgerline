@@ -53,4 +53,52 @@ describe('Needs attention: card payments', () => {
     expect(after.attention.some((a) => a.key === `card:${sapphire.accountId}`)).toBe(false);
     expect(after.rta).toBe(before.rta);
   });
+
+  it('an Overfunded card gets a Move fix that gives the extra back to Ready to Assign (D-127)', async () => {
+    const before = await budget();
+    const sapphire = before.cards.find((c) => c.name === 'Sapphire Preferred')!;
+    expect(sapphire).toMatchObject({ status: 'covered', extra: 0 });
+
+    // Assign $250 more than the card needs: the payment category now holds extra money.
+    expect(
+      (
+        await post('/api/budget/assign', {
+          month: '2026-11',
+          items: [{ categoryId: sapphire.categoryId, amount: 25_000 }],
+        })
+      ).status,
+    ).toBe(200);
+    const over = await budget();
+    expect(over.cards.find((c) => c.accountId === sapphire.accountId)).toMatchObject({
+      status: 'overfunded',
+      extra: 25_000,
+      detail: '$250.00 more than the card needs',
+    });
+    expect(over.rta).toBe(before.rta - 25_000);
+    const item = over.attention.find((a) => a.key === `card-extra:${sapphire.accountId}`)!;
+    expect(item).toMatchObject({
+      section: 'Overfunded',
+      categoryId: sapphire.categoryId,
+      accountId: sapphire.accountId,
+      link: 'card',
+      fix: { verb: 'Move', amount: -25_000 },
+    });
+
+    // Move assigns its (negative) amount, as an Overfunded category's fix does.
+    expect(
+      (
+        await post('/api/budget/assign', {
+          month: '2026-11',
+          items: [{ categoryId: item.categoryId, amount: item.fix!.amount }],
+        })
+      ).status,
+    ).toBe(200);
+    const after = await budget();
+    expect(after.cards.find((c) => c.accountId === sapphire.accountId)).toMatchObject({
+      status: 'covered',
+      extra: 0,
+    });
+    expect(after.attention.some((a) => a.key === `card-extra:${sapphire.accountId}`)).toBe(false);
+    expect(after.rta).toBe(before.rta);
+  });
 });

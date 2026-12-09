@@ -106,20 +106,25 @@ export function suggestedFix(status: CategoryStatus, s: StatusInput): Cents {
   }
 }
 
-export type CardStatus = 'covered' | 'short';
+export type CardStatus = 'covered' | 'short' | 'overfunded';
 
 /**
  * Rule 7: a card payment category is Covered when it holds at least the card's balance plus budgeted pending minus
  * uncategorized card spending; Short by the difference otherwise. `owed` is the card's working debt (positive).
+ * It is Overfunded (D-127) when it holds more than that: `extra` is what can go back to Ready to Assign. `waiting` is
+ * money that came in on the card with no other side yet (a payment whose cash side hasn't arrived): the payment
+ * category still has to pay it, so it isn't extra.
  */
 export function cardStatus(
   available: Cents,
   owed: Cents,
   uncategorized: Cents,
-): { status: CardStatus; short: Cents; need: Cents } {
+  waiting: Cents = cents(0),
+): { status: CardStatus; short: Cents; need: Cents; extra: Cents } {
   const need = cents(owed - uncategorized);
   const short = cents(Math.max(0, need - available));
-  return { status: short > 0 ? 'short' : 'covered', short, need };
+  const extra = cents(Math.max(0, available - Math.max(need, 0) - Math.max(waiting, 0)));
+  return { status: short > 0 ? 'short' : extra > 0 ? 'overfunded' : 'covered', short, need, extra };
 }
 
 export function statementCovered(available: Cents, statementBalance: Cents | null): boolean {

@@ -51,7 +51,9 @@ export const CardRow = z.object({
   uncategorized: cents,
   need: cents,
   short: cents,
-  status: z.enum(['covered', 'short']),
+  /** What the payment category holds beyond what the card needs (Overfunded, D-127); 0 otherwise. */
+  extra: cents,
+  status: z.enum(['covered', 'short', 'overfunded']),
   statement: z.object({ balance: cents, due: date.nullable(), covered: z.boolean() }).nullable(),
   detail: z.string(),
 });

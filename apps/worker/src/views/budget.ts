@@ -239,14 +239,20 @@ export async function budgetView(s: Scoped, f: Fresh, month: Month): Promise<Bud
 
   const cardRows: CardRow[] = cardInfo.map((c) => {
     const available = cardCells.get(c.accountId)?.available ?? cents(0);
-    const cs = cardStatus(available, c.working, c.uncategorized);
+    const cs = cardStatus(available, c.working, c.uncategorized, c.waiting);
+    // Overfunded only this month: an earlier month's payment category is compared with today's card balance, and a
+    // payment made since then would look like extra money there (D-127).
+    const extra = month === f.current ? cs.extra : cents(0);
+    const status = cs.status === 'overfunded' && extra === 0 ? 'covered' : cs.status;
     const covered = c.statement ? statementCovered(available, c.statement.balance) : true;
     const detail =
       cs.short > 0
         ? `needs ${fmt(cs.short)} more`
-        : (c.statement
-            ? `statement ${fmt(c.statement.balance)}${c.statement.due ? ` due ${shortDate(c.statement.due)}` : ''}`
-            : 'covered') + (c.uncategorized ? ` · ${fmt(c.uncategorized)} needs a category` : '');
+        : extra > 0
+          ? `${fmt(extra)} more than the card needs`
+          : (c.statement
+              ? `statement ${fmt(c.statement.balance)}${c.statement.due ? ` due ${shortDate(c.statement.due)}` : ''}`
+              : 'covered') + (c.uncategorized ? ` · ${fmt(c.uncategorized)} needs a category` : '');
     return {
       accountId: c.accountId,
       categoryId: catByCard.get(c.accountId) ?? '',
@@ -258,7 +264,8 @@ export async function budgetView(s: Scoped, f: Fresh, month: Month): Promise<Bud
       uncategorized: c.uncategorized,
       need: cs.need,
       short: cs.short,
-      status: cs.status,
+      extra,
+      status,
       statement: c.statement ? { balance: c.statement.balance, due: c.statement.due, covered } : null,
       detail,
     };
@@ -382,6 +389,22 @@ export async function budgetView(s: Scoped, f: Fresh, month: Month): Promise<Bud
           : `Covering ${over.map((r) => r.row.name).join(', ')} covers this card too`,
       categoryId: c.categoryId,
       fix: fund > 0 ? { verb: 'Fund', amount: cents(fund) } : null,
+      link: 'card',
+      accountId: c.accountId,
+    });
+  }
+  // An Overfunded card: Move gives what its payment category holds beyond the card's need back to Ready to Assign,
+  // as for an Overfunded category (D-127). Only this month has it (see cardRows).
+  for (const c of cardRows) {
+    if (c.extra <= 0 || !c.categoryId) continue;
+    attention.push({
+      section: 'Overfunded',
+      key: `card-extra:${c.accountId}`,
+      name: c.name,
+      amount: c.available,
+      detail: c.detail,
+      categoryId: c.categoryId,
+      fix: { verb: 'Move', amount: cents(-c.extra) },
       link: 'card',
       accountId: c.accountId,
     });

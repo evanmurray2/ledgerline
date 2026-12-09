@@ -173,6 +173,8 @@ export interface CardInfo {
   working: Cents;
   pending: Cents;
   uncategorized: Cents;
+  /** Money in on the card with no other side yet: a payment whose cash side hasn't arrived (D-127). */
+  waiting: Cents;
   statement: { balance: Cents; due: string | null } | null;
 }
 
@@ -186,7 +188,7 @@ export async function cards(
   ledger?: AcctLedger,
   now = Date.now(),
 ): Promise<CardInfo[]> {
-  const [acc, pend, uncat, stmt] = await s.batch([
+  const [acc, pend, uncat, unsorted, stmt] = await s.batch([
     s.q(
       `SELECT a.id, a.name, coalesce(pa.current_balance, 0) AS bank, a.starting_balance, a.budget_from, a.provider_account_id
        FROM account a LEFT JOIN provider_account pa ON pa.budget_id = a.budget_id AND pa.provider_account_id = a.provider_account_id
@@ -199,6 +201,9 @@ export async function cards(
     ),
     s.q(
       `SELECT account_id, sum(-amount) AS u FROM budget_line WHERE budget_id = ?1 AND kind = 'uncat' AND card = 0 GROUP BY account_id`,
+    ),
+    s.q(
+      `SELECT account_id, sum(amount) AS w FROM budget_line WHERE budget_id = ?1 AND kind = 'unsorted' AND amount > 0 GROUP BY account_id`,
     ),
     s.q(
       // Each card's latest statement: the newest write (a later sync the same day updates its day's row). Not the
@@ -215,6 +220,9 @@ export async function cards(
   );
   const unc = new Map(
     (uncat!.results as { account_id: string; u: number }[]).map((r) => [r.account_id, r.u]),
+  );
+  const wait = new Map(
+    (unsorted!.results as { account_id: string; w: number }[]).map((r) => [r.account_id, r.w]),
   );
   const st = new Map(
     (
@@ -251,6 +259,7 @@ export async function cards(
       working: cents(bank + p + inBank),
       pending: cents(p),
       uncategorized: cents(unc.get(a.id) ?? 0),
+      waiting: cents(wait.get(a.id) ?? 0),
       statement:
         sb && sb.statement_balance !== null
           ? { balance: cents(sb.statement_balance), due: sb.due_date }
