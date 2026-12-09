@@ -7,9 +7,7 @@ import { safeStorage } from './safe-storage';
 const LOAD_FAILED = 'The bank sign-in page didn’t open. Check your connection and try again.';
 
 export type LinkOutcome =
-  | { status: 'linked'; connectionId: string }
-  | { status: 'repaired' }
-  | { status: 'exited' };
+  { status: 'linked'; connectionId: string } | { status: 'repaired' } | { status: 'exited' };
 
 /**
  * Sends the person to Plaid's site to link a bank (`new`), sign in to one again (`repair`) or pick more of its
