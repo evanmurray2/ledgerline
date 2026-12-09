@@ -17,6 +17,7 @@ import {
   ScreenBody,
   SectionTitle,
   SoftButton,
+  SoftLink,
   useIsDesktop,
 } from '../components/ui';
 import { formatCents } from '../lib/money';
@@ -424,6 +425,10 @@ export function AccountsScreen({ panel }: { panel?: ReactNode } = {}) {
                   </Card>
                 </section>
               )}
+              {/* A new account comes from a bank: one already linked (Add accounts) or a new link. */}
+              <SoftLink to="/settings/connections" track="accounts.add" className="self-start">
+                Add an account
+              </SoftLink>
             </>
           )}
         </ScreenBody>

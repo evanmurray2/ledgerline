@@ -147,9 +147,15 @@ describe('the fetch job of a sealed budget', () => {
         const second = await openRun(afterRun(x.filing, first), await handed(x.db, 2));
         expect(second.manifest).toMatchObject({ run: 2, added: 5, modified: 1, removed: 4, flags: 3 });
         expect(second.pages.map((p) => p.what)).toEqual([0, 0, 1, 2]);
-        // The balances page holds the balances and no name.
+        // The balances page holds each account whole, so a device can set up one added at the bank (Add accounts).
         expect(JSON.parse(text(second.pages[2]!.payload))).toEqual([
-          { providerAccountId: 'acc-1', currentBalance: 12_300, availableBalance: 12_000, creditLimit: null },
+          {
+            providerAccountId: 'acc-1',
+            name: 'Checking',
+            currentBalance: 12_300,
+            availableBalance: 12_000,
+            creditLimit: null,
+          },
         ]);
         expect(JSON.parse(text(second.pages[3]!.payload))).toEqual(LIABILITIES);
       },

@@ -1,4 +1,4 @@
-// Settings → Bank connections: the Item meter, Link with a confirm step, Finish setup.
+// Settings → Bank connections: the Item meter, Link with a confirm step, Add accounts, Finish setup.
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { api } from '../../api/endpoints';
@@ -22,7 +22,7 @@ import {
 import { syncedLabel } from '../../lib/dates';
 import { useScreen } from '../../lib/common';
 import { runPlaidLink } from '../../lib/plaid';
-import { useResumeLink } from '../../lib/resume-link';
+import { ADDED_NOTE, useResumeLink } from '../../lib/resume-link';
 import { usage } from '../../usage/tracker';
 import { useCanWrite } from '../../state/connectivity';
 import { Page } from './common';
@@ -100,7 +100,8 @@ export function LinkBankFlow({ onLinked, label }: { onLinked?: () => void; label
             {left === 1 ? 'Use your last bank link?' : `Use 1 of your ${left} bank links?`}
           </span>
           <span className="text-sm leading-snug text-ink-2">
-            If a bank stopped syncing, sign in again from Accounts instead.
+            Is the bank already linked? Tap Add accounts on it instead. If a bank stopped syncing, sign in
+            again from Accounts.
           </span>
           <div className="flex gap-2">
             <SecondaryButton className="flex-1" onClick={() => setStep('idle')} disabled={step === 'linking'}>
@@ -135,6 +136,48 @@ export function LinkBankFlow({ onLinked, label }: { onLinked?: () => void; label
           Linked. Transactions show up in Activity in a few minutes.
         </Banner>
       )}
+      {error ? <ErrorNote error={error} /> : null}
+    </div>
+  );
+}
+
+/**
+ * More accounts at a bank already linked: Plaid opens the same link, and the person picks the accounts to add. It
+ * never uses another link. The new accounts come with the bank's next update (local/sealed-filing.ts).
+ */
+function AddAccounts({ id, institution }: { id: string; institution: string }) {
+  const qc = useQueryClient();
+  const canWrite = useCanWrite();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const start = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await runPlaidLink('accounts', id);
+      if (r.status === 'exited') return;
+      await api.refreshConnection(id);
+      usage.record('task', 'add_accounts');
+      toast.show({ text: ADDED_NOTE });
+      void qc.invalidateQueries();
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="flex flex-col gap-2">
+      <SoftButton
+        mutates
+        track="connections.add_accounts"
+        aria-label={`Add accounts at ${institution}`}
+        disabled={busy || !canWrite}
+        onClick={() => void start()}
+        className="self-start"
+      >
+        {busy ? 'Opening Plaid…' : 'Add accounts'}
+      </SoftButton>
       {error ? <ErrorNote error={error} /> : null}
     </div>
   );
@@ -280,6 +323,9 @@ export function ConnectionsScreen() {
                     {!it.setupDone && it.status !== 'removed' && !canRemove && (
                       <FinishSetup id={it.id} institution={it.institution} />
                     )}
+                    {it.setupDone && it.status !== 'removed' && !repair && (
+                      <AddAccounts id={it.id} institution={it.institution || 'this bank'} />
+                    )}
                     {repair && (
                       <SoftLink
                         to={`/accounts/repair/${it.id}`}
@@ -297,6 +343,12 @@ export function ConnectionsScreen() {
                 );
               })}
             </Card>
+          )}
+          {v.items.some((i) => i.setupDone && i.status !== 'removed') && (
+            <p className="m-0 text-sm leading-snug text-muted">
+              To add an account at a bank you already linked, tap Add accounts on that bank. It doesn’t use a
+              bank link.
+            </p>
           )}
           {canLink ? (
             <LinkBankFlow />

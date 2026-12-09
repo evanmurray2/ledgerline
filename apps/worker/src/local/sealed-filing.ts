@@ -26,7 +26,7 @@ import {
 import { seededUlid } from '@ledgerline/platform';
 import { Scoped } from '../db/scoped.js';
 import type { DeviceEnv } from '../env.js';
-import { connectionStmts, linkedAccountStmts } from '../routes/settings/link-rows.js';
+import { addedAccountStmts, connectionStmts, linkedAccountStmts } from '../routes/settings/link-rows.js';
 import { readLinkDescription } from '../seal/link-description.js';
 import { fileRun, type PageReader, type RunPackage } from './file-run.js';
 
@@ -196,6 +196,20 @@ async function fileUpdate(
       });
     } else if (p.what === 1) accounts = list<ProviderAccount>(p.payload);
     else if (p.what === 2) liabilities = list<ProviderLiability>(p.payload);
+  }
+  // Accounts the person added to this link at the bank (Add accounts): set up before the pages, so their
+  // transactions in this same update land in them.
+  if (accounts) {
+    let n = 0;
+    const id = () => seededUlid(m.runTime, `accounts:${m.linkId}:${m.run}`, n++);
+    const added = await addedAccountStmts(
+      new Scoped(db, budgetId, 'bank'),
+      connectionId,
+      accounts,
+      m.runTime,
+      id,
+    );
+    if (added.stmts.length) await db.batch(added.stmts);
   }
   await alignCounter(db, budgetId);
   await fileRun(

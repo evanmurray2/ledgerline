@@ -85,32 +85,28 @@ export interface SetUpAccount {
   startingBalance: number;
 }
 
-/**
- * Setup of a link's accounts: a budget account for each checking, savings and card account, a card payment
- * category for each card, and the starting balances, then `setup_done = 1`. A guard makes the statements do nothing
- * when setup is already done. `id` names each new account.
- */
-export async function setupStmts(
-  s: Scoped,
-  connectionId: string,
-  accts: readonly SetupAccount[],
-  now: number,
-  id: () => string,
-): Promise<{ stmts: Stmt[]; accounts: SetUpAccount[] }> {
+/** The day a link's accounts budget from: the later of the budget start and the day they were linked. */
+async function budgetFromOf(s: Scoped, now: number): Promise<string> {
   const b = await s.first<{ budget_start_month: string | null; time_zone: string }>(
     `SELECT budget_start_month, time_zone FROM budget WHERE id = ?1`,
   );
   const today = localDate(now, b?.time_zone ?? 'America/Los_Angeles');
   const startDate = b?.budget_start_month ? `${b.budget_start_month}-01` : today;
-  // Each account budgets from the later of the budget start and the date it was linked (Budget start).
-  const budgetFrom = today > startDate ? today : startDate;
-  // The guard makes the whole batch a no-op if another attempt already finished setup.
-  const w: Stmt[] = [
-    s.q(
-      `INSERT OR REPLACE INTO lease_guard (id, ok) VALUES (3, (SELECT setup_done = 0 FROM connection WHERE id = ?2 AND budget_id = ?1))`,
-      connectionId,
-    ),
-  ];
+  return today > startDate ? today : startDate;
+}
+
+/**
+ * A budget account for each checking, savings and card account, with its starting balance, and a card payment
+ * category for each card. `id` names each new account.
+ */
+function budgetAccountStmts(
+  s: Scoped,
+  accts: readonly SetupAccount[],
+  budgetFrom: string,
+  now: number,
+  id: () => string,
+): { stmts: Stmt[]; accounts: SetUpAccount[] } {
+  const w: Stmt[] = [];
   const out: SetUpAccount[] = [];
   for (const a of accts) {
     const kind = accountKind(a.type, a.subtype);
@@ -145,15 +141,104 @@ export async function setupStmts(
     }
     out.push({ id: accountId, name: a.name, kind, startingBalance });
   }
-  w.push(
+  return { stmts: w, accounts: out };
+}
+
+/**
+ * Setup of a link's accounts: a budget account for each checking, savings and card account, a card payment
+ * category for each card, and the starting balances, then `setup_done = 1`. A guard makes the statements do nothing
+ * when setup is already done. `id` names each new account.
+ */
+export async function setupStmts(
+  s: Scoped,
+  connectionId: string,
+  accts: readonly SetupAccount[],
+  now: number,
+  id: () => string,
+): Promise<{ stmts: Stmt[]; accounts: SetUpAccount[] }> {
+  // Each account budgets from the later of the budget start and the date it was linked (Budget start).
+  const budgetFrom = await budgetFromOf(s, now);
+  const made = budgetAccountStmts(s, accts, budgetFrom, now, id);
+  const w: Stmt[] = [
+    // The guard makes the whole batch a no-op if another attempt already finished setup.
+    s.q(
+      `INSERT OR REPLACE INTO lease_guard (id, ok) VALUES (3, (SELECT setup_done = 0 FROM connection WHERE id = ?2 AND budget_id = ?1))`,
+      connectionId,
+    ),
+    ...made.stmts,
     s.q(
       `UPDATE connection SET setup_done = 1, updated_at = ?3 WHERE budget_id = ?1 AND id = ?2`,
       connectionId,
       now,
     ),
-    s.audit('connection.setup', 'connection', connectionId, null, { accounts: out.length }, now),
+    s.audit('connection.setup', 'connection', connectionId, null, { accounts: made.accounts.length }, now),
+  ];
+  return { stmts: w, accounts: made.accounts };
+}
+
+/**
+ * Accounts the bank added to a link it already has: the person picked more accounts at the same bank (Add accounts,
+ * Link update mode), so no new link was used. Each one the budget doesn't hold yet is set up as a new link's
+ * accounts are: its bank account, and, once the link's setup is done, its budget account, card payment category and
+ * starting balance at the bank's balance now, budgeting from today. `now` is the update's time; `id` names each new
+ * row. Accounts without a name or type (an update from before they were sent) are left out.
+ */
+export async function addedAccountStmts(
+  s: Scoped,
+  connectionId: string,
+  accts: readonly Partial<ProviderAccount>[],
+  now: number,
+  id: () => string,
+): Promise<{ stmts: Stmt[]; accounts: SetUpAccount[] }> {
+  const known = await s.all<{ provider_account_id: string }>(
+    `SELECT provider_account_id FROM provider_account WHERE budget_id = ?1 AND connection_id = ?2`,
+    connectionId,
   );
-  return { stmts: w, accounts: out };
+  const have = new Set(known.map((k) => k.provider_account_id));
+  const added: ProviderAccount[] = accts
+    .filter(
+      (a): a is ProviderAccount =>
+        typeof a.providerAccountId === 'string' &&
+        typeof a.name === 'string' &&
+        typeof a.type === 'string' &&
+        !have.has(a.providerAccountId),
+    )
+    .map((a) => ({
+      providerAccountId: a.providerAccountId,
+      name: a.name,
+      officialName: a.officialName ?? null,
+      type: a.type,
+      subtype: a.subtype ?? null,
+      mask: a.mask ?? null,
+      currentBalance: a.currentBalance ?? null,
+      availableBalance: a.availableBalance ?? null,
+      creditLimit: a.creditLimit ?? null,
+      isoCurrency: a.isoCurrency ?? null,
+    }));
+  if (!added.length) return { stmts: [], accounts: [] };
+  const conn = await s.first<{ setup_done: number }>(
+    `SELECT setup_done FROM connection WHERE budget_id = ?1 AND id = ?2`,
+    connectionId,
+  );
+  const provider = providerAccountStmts(s, connectionId, added, now, id);
+  // A link whose setup isn't done yet sets these up with the rest when it is (Finish setup).
+  if (conn?.setup_done !== 1) return { stmts: provider, accounts: [] };
+  const made = budgetAccountStmts(s, added, await budgetFromOf(s, now), now, id);
+  return {
+    stmts: [
+      ...provider,
+      ...made.stmts,
+      s.audit(
+        'connection.accounts',
+        'connection',
+        connectionId,
+        null,
+        { accounts: made.accounts.length },
+        now,
+      ),
+    ],
+    accounts: made.accounts,
+  };
 }
 
 /**

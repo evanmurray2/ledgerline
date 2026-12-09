@@ -6,6 +6,9 @@ import { errorMessage } from '../api/client';
 import { toast } from '../components/Toast';
 import { resumeHostedLink } from './plaid';
 
+/** After Add accounts: the new accounts come with the bank's next update. */
+export const ADDED_NOTE = 'Done. New accounts show up in Accounts in a few minutes.';
+
 /**
  * Hosted Link that left this page for Plaid's site, or outlived the app: on the way back in, ask the server what it
  * came to and say so.
@@ -23,7 +26,9 @@ export function useResumeLink() {
           text:
             r.status === 'linked'
               ? 'Linked. Transactions show up in Activity in a few minutes.'
-              : 'Signed in again. Its transactions are on the way.',
+              : r.mode === 'accounts'
+                ? ADDED_NOTE
+                : 'Signed in again. Its transactions are on the way.',
         });
       } catch (e) {
         if (!gone) toast.show({ text: errorMessage(e) });

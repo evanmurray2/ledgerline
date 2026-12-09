@@ -67,3 +67,16 @@ test('Bank connections confirm before linking and update the meter', async ({ pa
   await page.getByRole('button', { name: 'Link a bank' }).click();
   await expect(page.getByTestId('link-meter')).toHaveText('5 of 10 bank links used');
 });
+
+test('Add accounts opens a bank already linked and uses no bank link', async ({ page }) => {
+  await page.goto('/accounts');
+  await page.getByRole('link', { name: 'Add an account' }).click();
+  await expect(page).toHaveURL(/\/settings\/connections/);
+  await expect(page.getByTestId('link-meter')).toHaveText('4 of 10 bank links used');
+  await page
+    .getByRole('button', { name: /^Add accounts at / })
+    .first()
+    .click();
+  await expect(page.getByText('Done. New accounts show up in Accounts in a few minutes.')).toBeVisible();
+  await expect(page.getByTestId('link-meter')).toHaveText('4 of 10 bank links used');
+});

@@ -121,7 +121,7 @@ describe('coming back to a hosted Link session', () => {
   it('asks the server once and says what it came to', async () => {
     pending();
     linkFinish.mockResolvedValue({ status: 'linked', connectionId: 'con_2' });
-    expect(await resumeHostedLink()).toEqual({ status: 'linked', connectionId: 'con_2' });
+    expect(await resumeHostedLink()).toEqual({ status: 'linked', connectionId: 'con_2', mode: 'new' });
     expect(linkFinish).toHaveBeenCalledWith({ linkToken: 'link-2', mode: 'new' });
     expect(localStorage.getItem(PENDING)).toBeNull();
     // Nothing is left to ask about.
@@ -132,7 +132,14 @@ describe('coming back to a hosted Link session', () => {
   it('names the bank of a repair', async () => {
     pending({ mode: 'repair', connectionId: 'con_9' });
     linkFinish.mockResolvedValue({ status: 'repaired' });
-    expect(await resumeHostedLink()).toEqual({ status: 'repaired', connectionId: 'con_9' });
+    expect(await resumeHostedLink()).toEqual({ status: 'repaired', connectionId: 'con_9', mode: 'repair' });
+  });
+
+  it('names the bank and the mode of Add accounts', async () => {
+    pending({ mode: 'accounts', connectionId: 'con_7' });
+    linkFinish.mockResolvedValue({ status: 'repaired' });
+    expect(await resumeHostedLink()).toEqual({ status: 'repaired', connectionId: 'con_7', mode: 'accounts' });
+    expect(linkFinish).toHaveBeenCalledWith({ linkToken: 'link-2', mode: 'accounts' });
   });
 
   it('keeps waiting while the person is still at Plaid', async () => {

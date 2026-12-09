@@ -250,9 +250,10 @@ sealedApi.post('/settings/connections/link-token', async (c) => {
     row.key_version,
     r.data.connectionId,
   );
-  // Update mode reuses the link: no new link is used. The person signs in on the bank's own page.
+  // Update mode reuses the link: no new link is used. The person signs in on the bank's own page, and with
+  // `accounts` also picks more of the bank's accounts; the next fetch brings them (local/sealed-filing.ts).
   const lt = await makeProvider(c.env).createLinkSession({
-    mode: 'repair',
+    mode: r.data.mode,
     accessToken: token,
     userId: c.get('userId'),
     hosted,
