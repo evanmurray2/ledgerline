@@ -90,7 +90,7 @@ function CategoryRowPhone({ row, month }: { row: BudgetCategoryRow; month: strin
 }
 
 function CardRowPhone({ card }: { card: CardRow }) {
-  const tone: Tone = card.status === 'short' ? 'over' : 'funded';
+  const w = CARD_WORD[card.status];
   const here = useHere();
   return (
     <Link
@@ -103,9 +103,9 @@ function CardRowPhone({ card }: { card: CardRow }) {
         <div className="flex min-w-0 flex-col gap-[3px]">
           <span className="text-base font-semibold wrap-anywhere">{card.name}</span>
           <span className="text-xs leading-snug text-muted">
-            {card.status === 'short' ? (
+            {w ? (
               <>
-                <StatusWord word="Short" tone={tone} icon="alert" /> ·{' '}
+                <StatusWord word={w.word} tone={w.tone} icon={w.icon} /> ·{' '}
               </>
             ) : (
               <span className="sr-only">Covered · </span>
@@ -113,8 +113,8 @@ function CardRowPhone({ card }: { card: CardRow }) {
             {card.detail}
           </span>
         </div>
-        {card.status === 'short' ? (
-          <Pill tone={tone}>{formatCents(card.available)}</Pill>
+        {w ? (
+          <Pill tone={w.tone}>{formatCents(card.available)}</Pill>
         ) : (
           <span className="tnum shrink-0 px-2.5 text-base font-semibold">{formatCents(card.available)}</span>
         )}
@@ -122,6 +122,13 @@ function CardRowPhone({ card }: { card: CardRow }) {
     </Link>
   );
 }
+
+/** A card row's status word: Short and Overfunded (D-127) show; Covered cards stay quiet. */
+export const CARD_WORD: Record<CardRow['status'], { word: string; tone: Tone; icon: IconName } | null> = {
+  short: { word: 'Short', tone: 'over', icon: 'alert' },
+  overfunded: { word: 'Overfunded', tone: 'overfunded', icon: 'up' },
+  covered: null,
+};
 
 /** The Owed to you row: a status word only when something is late; otherwise just what happens to the money. */
 export function owedTone(b: BudgetView): { tone: Tone; word: string | null; icon: IconName } {

@@ -13,7 +13,7 @@ import { monthLabel } from '../lib/dates';
 import { useCanWrite } from '../state/connectivity';
 import { toast } from '../components/Toast';
 import { useBlockedWhy } from '../components/BlockedAction';
-import { catTone, isQuiet, OWED_DETAIL, owedTone, pinnedRows, StatusLine } from './BudgetRows';
+import { CARD_WORD, catTone, isQuiet, OWED_DETAIL, owedTone, pinnedRows, StatusLine } from './BudgetRows';
 
 /** Moves focus to the Assigned field `step` rows away. False when there is none (Tab then leaves the table). */
 function focusAssigned(from: HTMLElement, step: number): boolean {
@@ -319,22 +319,26 @@ export function DesktopTable({ b, month }: { b: BudgetView; month: string }) {
             row({
               key: c.accountId,
               name: c.name,
-              detail:
-                c.status === 'short' ? (
-                  <>
-                    <StatusWord word="Short" tone="over" icon="alert" /> · {c.detail}
-                  </>
-                ) : (
-                  // Covered cards stay quiet, as on a phone; a screen reader still hears the word.
-                  <>
-                    <span className="sr-only">Covered · </span>
-                    {c.detail}
-                  </>
-                ),
+              detail: CARD_WORD[c.status] ? (
+                <>
+                  <StatusWord
+                    word={CARD_WORD[c.status]!.word}
+                    tone={CARD_WORD[c.status]!.tone}
+                    icon={CARD_WORD[c.status]!.icon}
+                  />{' '}
+                  · {c.detail}
+                </>
+              ) : (
+                // Covered cards stay quiet, as on a phone; a screen reader still hears the word.
+                <>
+                  <span className="sr-only">Covered · </span>
+                  {c.detail}
+                </>
+              ),
               assigned: dash,
               spent: '—',
               avail: formatCents(c.available),
-              tone: c.status === 'short' ? 'over' : null,
+              tone: CARD_WORD[c.status]?.tone ?? null,
               open: () => void navigate({ to: `/accounts/${c.accountId}`, search: { back: here } }),
               track: 'budget.card',
             }),

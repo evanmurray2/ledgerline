@@ -274,11 +274,29 @@ describe('November statuses match the prototype', () => {
       status: 'covered',
       short: 0,
       need: $('878.32'),
+      extra: 0,
     });
     expect(cardStatus(nov.cards.freedom!.available, cents(-p.working.freedom!), $('41.63'))).toEqual({
       status: 'short',
       short: $('18.25'),
       need: $('173.25'),
+      extra: 0,
     });
+  });
+
+  it('cards: Overfunded by what the payment category holds beyond the debt (D-127)', () => {
+    // Holds $1,000 for $400 of debt: $600 can go back.
+    expect(cardStatus($('1000'), $('400'), cents(0))).toMatchObject({
+      status: 'overfunded',
+      extra: $('600'),
+    });
+    // A $250 payment came in on the card before its cash side: the category still has to pay it.
+    expect(cardStatus($('1000'), $('400'), cents(0), $('250'))).toMatchObject({
+      status: 'overfunded',
+      extra: $('350'),
+    });
+    expect(cardStatus($('650'), $('400'), cents(0), $('250'))).toMatchObject({ status: 'covered', extra: 0 });
+    // A card in credit owes nothing: all it holds is extra.
+    expect(cardStatus($('50'), $('-20'), cents(0))).toMatchObject({ status: 'overfunded', extra: $('50') });
   });
 });
