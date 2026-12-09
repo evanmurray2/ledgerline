@@ -60,8 +60,7 @@ export const assignments: Assignment[] = [
     gifts: '300',
     emergency: '15000',
     home: '2057.63',
-    pay_sapphire: '1500',
-    pay_freedom: '187.30',
+    // No assignment to the payment categories for the starting debt: the app moves it there itself (D-126).
   }),
   ...asg(NOV, {
     rent: '1000',

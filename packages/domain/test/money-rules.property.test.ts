@@ -245,9 +245,8 @@ describe('rule 10: the budget identity holds on every ledger', () => {
             { ...CARD, startingBalance: cents(-debt) },
           ];
           const categories = cats(3, ['card']);
-          // Assign the starting debt and enough to every category that nothing is ever unfunded.
+          // Enough to every category that nothing is ever unfunded; the starting debt is funded by itself (D-126).
           const assignments: Assignment[] = [
-            { categoryId: 'pay_card', month: START, amount: debt },
             ...[0, 1, 2].map((i) => ({ categoryId: `c${i}`, month: START, amount: cents(800_000) })),
           ];
           const txns = spends.map((s, i) =>
@@ -612,7 +611,7 @@ describe('rule 6: month end', () => {
 });
 
 describe('rule 7: card coverage', () => {
-  it('when every purchase is funded and the starting debt assigned, P = balance + budgeted pending − uncategorized card spending', () => {
+  it('when every purchase is funded (the starting debt is by itself, D-126), P = balance + budgeted pending − uncategorized card spending', () => {
     fc.assert(
       fc.property(
         amt(0, 100_000),
@@ -635,10 +634,7 @@ describe('rule 7: card coverage', () => {
               { ...CARD, startingBalance: cents(-debt) },
             ],
             categories: cats(1, ['card']),
-            assignments: [
-              { categoryId: 'c0', month: START, amount: cents(1_000_000) },
-              { categoryId: 'pay_card', month: START, amount: debt },
-            ],
+            assignments: [{ categoryId: 'c0', month: START, amount: cents(1_000_000) }],
             txns,
             current: START,
           });
@@ -827,7 +823,7 @@ describe('money back after credit overspending (decisions.md D-11, D-12)', () =>
     expect(checkIdentity(p, r, cur).ok).toBe(true);
   });
 
-  it('D-12: an unlinked refund on a card with unassigned starting debt pays that debt first', () => {
+  it('an unlinked refund on a card with starting debt: the payment category gives back what it holds (rule 3, D-126)', () => {
     const { r, p } = run({
       accounts: [
         { ...CHK, startingBalance: cents(100_000) },
@@ -838,7 +834,10 @@ describe('money back after credit overspending (decisions.md D-11, D-12)', () =>
       txns: [tx('card', '2026-01-10', 7_000, cat('c0'))],
       current: START,
     });
-    expect(cell(r, START, 'c0').available).toBe(2_000); // only the part beyond the $50 debt
+    // The $50 starting debt was in the payment category (D-126), so the category gets the whole $70 back.
+    expect(cell(r, START, 'c0').available).toBe(7_000);
+    expect(card(r, START, 'card').available).toBe(0);
+    expect(r.rta).toBe(95_000);
     expect(r.unbudgetedCardDebt.card).toBe(0);
     expect(p.working.card).toBe(2_000);
     expect(checkIdentity(p, r, START).ok).toBe(true);

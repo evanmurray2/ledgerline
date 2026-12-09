@@ -75,12 +75,12 @@ export function lineOrder(a: BudgetLine, b: BudgetLine): number {
 }
 
 /**
- * A card's starting debt (rule 8). It never touches RTA and P starts at 0; it only enters the unbudgeted card debt
- * that the rule 10 identity accounts for.
+ * A card's starting debt (rule 8, D-126): taken from RTA and moved to the card's payment category, so the card starts
+ * covered. A negative amount (a late refund from before the start) gives it back like money arriving on the card.
  */
 export interface DebtLine extends Base {
   kind: 'debt';
   cardAccountId: string;
-  /** Positive amount owed at budget start (or link). */
+  /** Amount owed at budget start (or link); negative when a late row lowers it. */
   amount: Cents;
 }

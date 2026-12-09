@@ -351,8 +351,9 @@ export async function budgetView(s: Scoped, f: Fresh, month: Month): Promise<Bud
       link: null,
     });
   }
-  // A Short card: fund its payment category with what covering its overspent categories won't (starting debt,
-  // earlier months). Covering a category also funds the card, so that part isn't counted twice (as on Assign).
+  // A Short card: fund its payment category with what covering its overspent categories won't (overspending of
+  // earlier months, a payment beyond what it held). Covering a category also funds the card, so that part isn't
+  // counted twice (as on Assign).
   for (const c of cardRows) {
     if (c.short <= 0 || !c.categoryId) continue;
     const creditFix = rows.reduce(

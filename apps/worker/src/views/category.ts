@@ -142,7 +142,7 @@ export async function assignView(s: Scoped, f: Fresh, month: Month): Promise<Ass
   );
   for (const c of info) {
     const P = cards.get(c.accountId)?.available ?? 0;
-    // Card debt not covered beyond what covering overspending fixes (starting debt, earlier months).
+    // Card debt not covered beyond what covering overspending fixes (earlier months; starting debt is funded, D-126).
     const creditFix = rows.reduce(
       (a, r) => a + (r.row.creditOverspent.find((x) => x.cardAccountId === c.accountId)?.amount ?? 0),
       0,
