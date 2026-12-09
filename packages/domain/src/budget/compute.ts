@@ -190,8 +190,8 @@ export function computeBudget(input: ComputeInput): ComputeResult {
   };
   for (const k of funded.keys()) noteFunded(k);
   const cum = { ...prev.cum };
-  // Unbudgeted card debt per card (see identity.ts): starting debt, minus assignments to the payment category,
-  // plus credit overspending forgiven at month end, minus negative payment balances moved to RTA.
+  // Unbudgeted card debt per card (see identity.ts): credit overspending forgiven at month end, minus assignments to
+  // the payment category, minus negative payment balances moved to RTA. Starting debt is no longer part of it (D-126).
   const K = new Map<string, number>(Object.entries(prev.unbudgeted ?? {}));
   const Cr = new Map<string, number>(Object.entries(prev.credit ?? {}));
   /** Use up to `x` of a card's credit balance; returns the part it paid. */
@@ -291,9 +291,29 @@ export function computeBudget(input: ComputeInput): ComputeResult {
             addCredit(l.accountId, l.amount - g - used);
           }
           break;
-        case 'debt':
-          K.set(l.cardAccountId, (K.get(l.cardAccountId) ?? 0) + l.amount);
+        case 'debt': {
+          // Rule 8 as D-126 changed it: a card's starting debt comes out of RTA and goes into its payment category,
+          // so the card starts covered and paying an old statement never takes money set aside for new purchases.
+          const card = l.cardAccountId;
+          if (l.amount >= 0) {
+            inflows -= l.amount;
+            P.set(card, (P.get(card) ?? 0) + l.amount);
+            cardAct.set(card, (cardAct.get(card) ?? 0) + l.amount);
+          } else {
+            // Less starting debt (a late refund from before the start): undone like money arriving on the card. The
+            // payment category gives back what it still holds, then unbudgeted debt is paid, then the card is in
+            // credit; RTA gets all of it but the unbudgeted debt it paid.
+            const x = -l.amount;
+            const Pv = P.get(card) ?? 0;
+            const g = Math.min(x, Math.max(Pv, 0));
+            P.set(card, Pv - g);
+            cardAct.set(card, (cardAct.get(card) ?? 0) - g);
+            const used = payUnbudgeted(card, x - g, null);
+            inflows += x - used;
+            addCredit(card, x - g - used);
+          }
           break;
+        }
         case 'owed': {
           owed += l.amount;
           if (l.card) {

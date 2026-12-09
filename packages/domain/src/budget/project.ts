@@ -119,7 +119,7 @@ function startShiftLine(key: string, a: LedgerAccount, startMonth: Month, amount
 export function startLines(a: LedgerAccount, startMonth: Month): BudgetLine[] {
   const m = clampMonth(monthOfDate(a.budgetFrom), startMonth);
   if (a.kind === 'credit') {
-    // Rule 8: a card's starting debt never touches RTA; P starts at 0.
+    // Rule 8 (D-126): a card's starting debt comes out of RTA into its payment category.
     return a.startingBalance < 0
       ? [
           {

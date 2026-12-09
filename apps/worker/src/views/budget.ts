@@ -52,7 +52,7 @@ export async function categoryRows(
   today: string,
 ): Promise<{
   rows: CategoryComputed[];
-  cards: Map<string, { available: Cents }>;
+  cards: Map<string, { available: Cents; assigned: Cents }>;
   groups: Awaited<ReturnType<typeof structure>>['groups'];
   /** The month's computed result, and the month before's (null before the budget start). */
   cur: MonthResult | null;
@@ -62,8 +62,9 @@ export async function categoryRows(
   const cur = await monthResult(s, month, start);
   const prev = month > start ? await monthResult(s, addMonths(month, -1), start) : null;
   const billGroups = new Set(groups.filter((g) => g.is_bills).map((g) => g.id));
-  const cardIds = new Map<string, { available: Cents }>();
-  for (const [id, c] of Object.entries(cur?.cards ?? {})) cardIds.set(id, { available: c.available });
+  const cardIds = new Map<string, { available: Cents; assigned: Cents }>();
+  for (const [id, c] of Object.entries(cur?.cards ?? {}))
+    cardIds.set(id, { available: c.available, assigned: c.assigned });
   // Multi-month refill periods need the period start's carry and what was assigned earlier in the period.
   const periodCache = new Map<Month, Awaited<ReturnType<typeof monthResult>>>();
   const monthAt = async (m: Month) => {
@@ -251,6 +252,7 @@ export async function budgetView(s: Scoped, f: Fresh, month: Month): Promise<Bud
       categoryId: catByCard.get(c.accountId) ?? '',
       name: c.name,
       available,
+      assigned: cardCells.get(c.accountId)?.assigned ?? cents(0),
       owed: c.bank,
       budgetedPending: c.pending,
       uncategorized: c.uncategorized,
@@ -351,8 +353,9 @@ export async function budgetView(s: Scoped, f: Fresh, month: Month): Promise<Bud
       link: null,
     });
   }
-  // A Short card: fund its payment category with what covering its overspent categories won't (starting debt,
-  // earlier months). Covering a category also funds the card, so that part isn't counted twice (as on Assign).
+  // A Short card: fund its payment category with what covering its overspent categories won't (overspending of
+  // earlier months, a payment beyond what it held). Covering a category also funds the card, so that part isn't
+  // counted twice (as on Assign).
   for (const c of cardRows) {
     if (c.short <= 0 || !c.categoryId) continue;
     const creditFix = rows.reduce(

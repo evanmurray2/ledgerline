@@ -112,14 +112,15 @@ export function OverAssigned({ b, month }: { b: BudgetView; month: string }) {
 }
 
 export function FirstBudget({ b }: { b: BudgetView }) {
-  const owed = b.cards.reduce((s, c) => s + c.owed, 0);
+  // Starting debt is set aside already (D-126): only a card short of what it owes comes first.
+  const short = b.cards.some((c) => c.short > 0);
   return (
     <section className="flex shrink-0 flex-col gap-1.5 rounded-lg bg-accent-soft p-3.5 text-ink">
       <span className="text-xl font-bold">
         {b.rta > 0 ? `Give your ${formatCents(b.rta)} a job` : 'Start your budget'}
       </span>
       <span className="text-sm leading-snug text-ink-2">
-        {owed > 0
+        {short
           ? 'Fund card payments first, then bills, spending and savings.'
           : 'Fund bills first, then spending and savings.'}
       </span>

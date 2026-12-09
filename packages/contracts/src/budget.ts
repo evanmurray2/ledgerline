@@ -43,6 +43,8 @@ export const CardRow = z.object({
   name: z.string(),
   /** Payment category available (P). */
   available: cents,
+  /** Assigned to the payment category this month (not the starting debt the app moves there itself, D-126). */
+  assigned: cents,
   /** Card bank balance (amount owed, positive). */
   owed: cents,
   budgetedPending: cents,
