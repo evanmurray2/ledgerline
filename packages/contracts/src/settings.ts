@@ -131,8 +131,11 @@ export const ConnectionsView = z.object({
   ),
 });
 export type ConnectionsView = z.infer<typeof ConnectionsView>;
+/** `new` uses a new bank link; `repair` signs in again; `accounts` picks more accounts on a link (no new link). */
+export const LinkMode = z.enum(['new', 'repair', 'accounts']);
+export type LinkMode = z.infer<typeof LinkMode>;
 export const LinkTokenRequest = z.object({
-  mode: z.enum(['new', 'repair']),
+  mode: LinkMode,
   connectionId: id.optional(),
   confirmSlot: z.boolean().optional(),
   /** Link on Plaid's own site (docs/privacy.md 5.7): the answer then holds the page's address. */
@@ -141,7 +144,7 @@ export const LinkTokenRequest = z.object({
 /** Asks the server what a hosted Link session came to, and finishes the link if the person did. */
 export const LinkFinish = z.object({
   linkToken: z.string().min(1).max(400),
-  mode: z.enum(['new', 'repair']),
+  mode: LinkMode,
 });
 export const LinkFinishResult = z.discriminatedUnion('status', [
   z.object({ status: z.literal('waiting') }),

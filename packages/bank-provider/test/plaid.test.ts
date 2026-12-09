@@ -42,6 +42,13 @@ describe('Plaid adapter', () => {
     expect(repair.products).toBeUndefined();
     expect(repair.transactions).toEqual({ days_requested: 180 });
     expect(() => p.linkTokenRequest({ mode: 'repair', userId: 'u' })).toThrow();
+    expect(repair.update).toBeUndefined();
+    // More accounts at the same bank: update mode with account selection, on the same Item.
+    const more = p.linkTokenRequest({ mode: 'accounts', accessToken: 'access-x', userId: 'u' });
+    expect(more.access_token).toBe('access-x');
+    expect(more.update).toEqual({ account_selection_enabled: true });
+    expect(more.products).toBeUndefined();
+    expect(() => p.linkTokenRequest({ mode: 'accounts', userId: 'u' })).toThrow();
   });
 
   it('removes an Item with /item/remove and its token, and throws what Plaid refuses', async () => {

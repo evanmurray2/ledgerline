@@ -137,10 +137,16 @@ export class ProviderError extends Error {
 
 export const MUTATION_DURING_PAGINATION = 'TRANSACTIONS_SYNC_MUTATION_DURING_PAGINATION';
 
+/**
+ * A Link session: `new` makes a new link (one of the 10 for good); `repair` signs in to a link again; `accounts`
+ * opens a link to pick more of the bank's accounts. `repair` and `accounts` reuse the link.
+ */
+export type LinkMode = 'new' | 'repair' | 'accounts';
+
 export interface BankDataProvider {
   readonly id: ProviderId;
   createLinkSession(opts: {
-    mode: 'new' | 'repair';
+    mode: LinkMode;
     accessToken?: string;
     userId: string;
     /** Link on the provider's own site, with no provider script in the app. The person comes back to this address. */

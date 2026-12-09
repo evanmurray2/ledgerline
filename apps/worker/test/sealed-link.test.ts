@@ -417,17 +417,20 @@ describe('a new bank in a sealed budget, and removing one', () => {
           next_cursor: 'after-1',
           has_more: false,
         };
+        // What the bank holds for the link: after Add accounts, a savings account too, with its own history.
+        let bankAccounts = PLAID_ACCOUNTS;
+        const pages: Record<string, typeof bankPage> = { '': bankPage };
         const bank = {
           getAccounts: async (c: { accessToken: string }) => {
             expect(c.accessToken).toBe('access-new-1');
-            return PLAID_ACCOUNTS.map(normalizePlaidAccount);
+            return bankAccounts.map(normalizePlaidAccount);
           },
           getInstitution: async () => ({ id: 'ins_1', name: 'Bank One' }),
           fetchSyncPage: async (_c: unknown, cursor: string | null) => {
-            expect(cursor).toBeNull();
+            const page = pages[cursor ?? '']!;
             return {
-              body: new TextEncoder().encode(JSON.stringify(bankPage)),
-              nextCursor: 'after-1',
+              body: new TextEncoder().encode(JSON.stringify(page)),
+              nextCursor: page.next_cursor,
               hasMore: false,
             };
           },
@@ -440,16 +443,19 @@ describe('a new bank in a sealed budget, and removing one', () => {
           pageSize: 100,
           budgetState: async () => 'normal',
         });
-        let fs: FetchState = { phase: 'begin', linkId };
-        for (let i = 0; ; i++) {
-          if (i > 30) throw new Error('the fetch did not finish');
-          const step = await h(
-            { id: 'j', kind: SEALED_FETCH, connectionId: null, state: fs, attempts: 1, recurring: false },
-            T0 + 4000 + i,
-          );
-          if ('done' in step) break;
-          fs = step.state as FetchState;
-        }
+        const fetchAll = async (at: number) => {
+          let fs: FetchState = { phase: 'begin', linkId };
+          for (let i = 0; ; i++) {
+            if (i > 30) throw new Error('the fetch did not finish');
+            const step = await h(
+              { id: 'j', kind: SEALED_FETCH, connectionId: null, state: fs, attempts: 1, recurring: false },
+              at + i,
+            );
+            if ('done' in step) break;
+            fs = step.state as FetchState;
+          }
+        };
+        await fetchAll(T0 + 4000);
 
         // ---- a device files both runs
         const db = await deviceCopy('sealed-link-phone');
@@ -505,6 +511,70 @@ describe('a new bank in a sealed budget, and removing one', () => {
             }
           ).groups.flatMap((g) => g.accounts);
         expect((await shown()).map((a) => a.name).sort()).toEqual(['Everyday Checking', 'Rewards Card']);
+
+        // ---- Add accounts: Plaid opens the same link to pick more accounts, and no new link is used
+        const more = await call('POST', '/api/settings/connections/link-token', {
+          mode: 'accounts',
+          connectionId,
+          hosted: true,
+        });
+        expect(more.status).toBe(200);
+        expect(p.asked.at(-1)).toMatchObject({
+          path: '/link/token/create',
+          body: { access_token: 'access-new-1', update: { account_selection_enabled: true } },
+        });
+        expect(p.asked.at(-1)!.body.products).toBeUndefined();
+        expect(
+          await call('POST', '/api/settings/connections/link-finish', {
+            linkToken: 'link-new-1',
+            mode: 'accounts',
+          }),
+        ).toEqual({ status: 200, json: { status: 'repaired' } });
+        expect((await call('GET', '/api/settings/connections')).json).toMatchObject({ used: 3 });
+        bankAccounts = [
+          ...PLAID_ACCOUNTS,
+          {
+            account_id: 'pa-sav',
+            name: 'Way2Save Savings',
+            official_name: null,
+            type: 'depository',
+            subtype: 'savings',
+            mask: '3333',
+            balances: { current: 500, available: 500, limit: null, iso_currency_code: 'USD' },
+          },
+        ];
+        pages['after-1'] = {
+          ...bankPage,
+          added: [{ ...bankPage.added[0]!, transaction_id: 'new-acct-1', account_id: 'pa-sav', amount: 20 }],
+          next_cursor: 'after-2',
+        };
+        await fetchAll(T0 + 5000);
+        const third = await openRun(afterRun(afterRun(x.filing, first), second), await handed(x.db, 3));
+        await fileOpened({ DB: db } as Env, BUDGET, third, plaid);
+        const grown = await linkRows(db, connectionId);
+        expect(grown.pas.map((r) => r.provider_account_id)).toEqual(['pa-card', 'pa-chk', 'pa-sav']);
+        // The new account is set up as a new link's are: starting balance at the bank's balance, budgeting from
+        // the day it came. The accounts already there are left as they were.
+        expect(grown.accounts).toMatchObject([
+          { provider_account_id: 'pa-card', starting_balance: -30025 },
+          { provider_account_id: 'pa-chk', starting_balance: 123456 },
+          { provider_account_id: 'pa-sav', kind: 'savings', starting_balance: 50000, card_category: null },
+        ]);
+        expect(grown.accounts.slice(0, 2)).toEqual(rows.accounts);
+        // Its transaction in the same update lands in it.
+        expect(
+          await db
+            .prepare(
+              `SELECT a.provider_account_id FROM bank_txn t
+               JOIN account a ON a.provider_account_id = t.provider_account_id WHERE t.provider_txn_id = 'new-acct-1'`,
+            )
+            .first(),
+        ).toEqual({ provider_account_id: 'pa-sav' });
+        expect((await shown()).map((a) => a.name).sort()).toEqual([
+          'Everyday Checking',
+          'Rewards Card',
+          'Way2Save Savings',
+        ]);
 
         // ---- remove the bank: Plaid ends the Item, the token goes, the fetches stop, the link still counts
         await x.db
@@ -595,7 +665,11 @@ describe('a new bank in a sealed budget, and removing one', () => {
             .first(),
         ).toEqual({ status: 'removed', removed_at: T0 + 10_000 });
         const left = await shown();
-        expect(left.map((a) => a.name).sort()).toEqual(['Everyday Checking', 'Rewards Card']);
+        expect(left.map((a) => a.name).sort()).toEqual([
+          'Everyday Checking',
+          'Rewards Card',
+          'Way2Save Savings',
+        ]);
         expect(left.every((a) => a.meta.endsWith('· not linked') && a.drift === null)).toBe(true);
         expect(
           await db.prepare(`SELECT count(*) AS n FROM bank_txn WHERE provider_txn_id = 'new-link-1'`).first(),

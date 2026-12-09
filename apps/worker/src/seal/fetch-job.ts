@@ -341,7 +341,7 @@ async function step(deps: FetchDeps, s: FetchState, now: number): Promise<StepRe
 type Only = { linkId: string; startedAt: number };
 
 /**
- * Asks the bank its balances (part kind 1) and card statements (kind 2), which are sealed into the run after its
+ * Asks the bank its accounts and their balances (part kind 1) and card statements (kind 2), which are sealed into the run after its
  * pages. A bank that can't say them now leaves the run without them, and its manifest says so (docs/privacy.md
  * 5.5). `liabilitiesOnly`: a job saved by a release that sealed the balances in a step of their own.
  */
@@ -354,11 +354,19 @@ function askAnswers(provider: BankDataProvider, liabilitiesOnly = false): AskBan
       if (accounts)
         out.push({
           what: 1,
+          // Each account whole, not only its balances: an account the person added to the link at the bank
+          // (Add accounts) is set up from it on the device (local/sealed-filing.ts).
           answer: accounts.map((a) => ({
             providerAccountId: a.providerAccountId,
             currentBalance: a.currentBalance,
             availableBalance: a.availableBalance,
             creditLimit: a.creditLimit,
+            name: a.name,
+            officialName: a.officialName,
+            type: a.type,
+            subtype: a.subtype,
+            mask: a.mask,
+            isoCurrency: a.isoCurrency,
           })),
         });
     }

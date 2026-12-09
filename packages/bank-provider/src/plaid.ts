@@ -3,6 +3,7 @@ import {
   type BankDataProvider,
   type CompletedLink,
   type Connection,
+  type LinkMode,
   type LinkResult,
   type LinkSession,
   type NormalizedTxn,
@@ -226,7 +227,7 @@ export class PlaidProvider implements BankDataProvider {
 
   /** Every Link session asks for the same history window; a test asserts this. */
   linkTokenRequest(opts: {
-    mode: 'new' | 'repair';
+    mode: LinkMode;
     accessToken?: string;
     userId: string;
     hosted?: { completionUrl: string };
@@ -241,10 +242,12 @@ export class PlaidProvider implements BankDataProvider {
     if (this.cfg.webhookUrl) req.webhook = this.cfg.webhookUrl;
     if (this.cfg.redirectUri) req.redirect_uri = this.cfg.redirectUri;
     if (opts.hosted) req.hosted_link = { completion_redirect_uri: opts.hosted.completionUrl };
-    if (opts.mode === 'repair') {
+    if (opts.mode === 'repair' || opts.mode === 'accounts') {
       if (!opts.accessToken)
         throw new ProviderError('REPAIR_NEEDS_TOKEN', 'update mode needs the existing Item', false);
       req.access_token = opts.accessToken; // update mode reuses the Item instead of creating a new one
+      // The person picks more accounts at the same bank: the Item gets them, and no new link is used.
+      if (opts.mode === 'accounts') req.update = { account_selection_enabled: true };
     } else {
       req.products = ['transactions'];
       req.optional_products = ['liabilities'];
@@ -253,7 +256,7 @@ export class PlaidProvider implements BankDataProvider {
   }
 
   async createLinkSession(opts: {
-    mode: 'new' | 'repair';
+    mode: LinkMode;
     accessToken?: string;
     userId: string;
     hosted?: { completionUrl: string };

@@ -50,6 +50,14 @@ describe('useResumeLink', () => {
     expect(show).toHaveBeenCalledWith({ text: 'Signed in again. Its transactions are on the way.' });
   });
 
+  it('Add accounts refreshes its bank and says the new accounts are on the way', async () => {
+    resumeHostedLink.mockResolvedValue({ status: 'repaired', connectionId: 'c3', mode: 'accounts' });
+    const qc = mount();
+    await waitFor(() => expect(qc.invalidateQueries).toHaveBeenCalled());
+    expect(refreshConnection).toHaveBeenCalledWith('c3');
+    expect(show).toHaveBeenCalledWith({ text: 'Done. New accounts show up in Accounts in a few minutes.' });
+  });
+
   it('nothing to resume, or Plaid closed: no toast', async () => {
     resumeHostedLink.mockResolvedValue({ status: 'exited' });
     const qc = mount();

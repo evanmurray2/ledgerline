@@ -30,6 +30,7 @@ Check a new text against it, and keep the terms below the same everywhere: code,
 | ------------------------------------------------ | --------------------------------------------- |
 | bank link (the 10 Plaid links)                   | login, bank login                             |
 | {Bank} needs you to sign in again                | asked you to sign in, needs repair            |
+| Add accounts (more accounts on a bank link)      | Link again, relink (uses no new link)         |
 | Card payments (the group)                        | Credit card payments                          |
 | Low (status)                                     | Running low                                   |
 | Owed to you                                      | fronted, not a category                       |

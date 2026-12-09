@@ -1,30 +1,34 @@
 // Linking and repairing a bank (docs/privacy.md 5.7). The person does it on Plaid's own site: no Plaid script runs in
 // the app, and the app's CSP allows no outside host.
+import type { LinkMode } from '@ledgerline/contracts';
 import { api } from '../api/endpoints';
 import { safeStorage } from './safe-storage';
 
 const LOAD_FAILED = 'The bank sign-in page didn’t open. Check your connection and try again.';
 
 export type LinkOutcome =
-  { status: 'linked'; connectionId: string } | { status: 'repaired' } | { status: 'exited' };
+  | { status: 'linked'; connectionId: string }
+  | { status: 'repaired' }
+  | { status: 'exited' };
 
 /**
- * Sends the person to Plaid's site to link a bank (`new`) or sign in to one again (`repair`), and says what it came
- * to. In a browser the page leaves, and `resumeHostedLink` finishes on the way back in.
+ * Sends the person to Plaid's site to link a bank (`new`), sign in to one again (`repair`) or pick more of its
+ * accounts (`accounts`), and says what it came to. In a browser the page leaves, and `resumeHostedLink` finishes on
+ * the way back in. Only `new` uses a bank link.
  */
-export function runPlaidLink(mode: 'new' | 'repair', connectionId?: string): Promise<LinkOutcome> {
+export function runPlaidLink(mode: LinkMode, connectionId?: string): Promise<LinkOutcome> {
   return import.meta.env.VITE_MOCK === '1' ? mockLink(mode, connectionId) : runHostedLink(mode, connectionId);
 }
 
 /** Mock mode has no Plaid and no server: pretend the person finished (src/mock answers the link's end). */
-async function mockLink(mode: 'new' | 'repair', connectionId?: string): Promise<LinkOutcome> {
+async function mockLink(mode: LinkMode, connectionId?: string): Promise<LinkOutcome> {
   const { linkToken } = await api.linkToken({
     mode,
     connectionId,
     confirmSlot: mode === 'new' ? true : undefined,
   });
   await new Promise((r) => setTimeout(r, 300));
-  if (mode === 'repair') return { status: 'repaired' };
+  if (mode !== 'new') return { status: 'repaired' };
   const r = await api.linkFinish({ linkToken, mode });
   return r.status === 'linked' ? { status: 'linked', connectionId: r.connectionId } : { status: 'exited' };
 }
@@ -49,7 +53,7 @@ export const leave = { to: (url: string) => window.location.assign(url) };
 
 interface PendingLink {
   linkToken: string;
-  mode: 'new' | 'repair';
+  mode: LinkMode;
   connectionId?: string;
   at: number;
 }
@@ -92,7 +96,7 @@ function waitOrReturn(ms: number): Promise<void> {
 /** True while this page waits on a session it started: `resumeHostedLink` then leaves it alone. */
 let waiting = false;
 
-async function runHostedLink(mode: 'new' | 'repair', connectionId?: string): Promise<LinkOutcome> {
+async function runHostedLink(mode: LinkMode, connectionId?: string): Promise<LinkOutcome> {
   waiting = true;
   try {
     return await hostedLink(mode, connectionId);
@@ -101,7 +105,7 @@ async function runHostedLink(mode: 'new' | 'repair', connectionId?: string): Pro
   }
 }
 
-async function hostedLink(mode: 'new' | 'repair', connectionId?: string): Promise<LinkOutcome> {
+async function hostedLink(mode: LinkMode, connectionId?: string): Promise<LinkOutcome> {
   const { linkToken, hostedUrl } = await api.linkToken({
     mode,
     connectionId,
@@ -137,12 +141,14 @@ async function hostedLink(mode: 'new' | 'repair', connectionId?: string): Promis
  * A hosted Link session this browser started and has not finished here: the page went to Plaid's site and came back,
  * or the app was closed meanwhile. Asks the server once. Null when there is none, or the person is still at Plaid.
  */
-export async function resumeHostedLink(): Promise<(LinkOutcome & { connectionId?: string }) | null> {
+export async function resumeHostedLink(): Promise<
+  (LinkOutcome & { connectionId?: string; mode: LinkMode }) | null
+> {
   const pending = readPending();
   if (!pending || waiting) return null;
   const r = await api.linkFinish({ linkToken: pending.linkToken, mode: pending.mode });
   if (r.status === 'waiting') return null;
   writePending(null);
-  if (r.status === 'linked') return { status: 'linked', connectionId: r.connectionId };
-  return { status: r.status, connectionId: pending.connectionId };
+  if (r.status === 'linked') return { status: 'linked', connectionId: r.connectionId, mode: pending.mode };
+  return { status: r.status, connectionId: pending.connectionId, mode: pending.mode };
 }
