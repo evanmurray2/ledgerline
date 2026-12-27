@@ -70,7 +70,6 @@ import {
   newKeys,
   openBeforeUpdate,
   openCopy,
-  BACKUP_DUE_DAYS,
   BEFORE_UPDATE_DAYS,
   randomBytes,
   recordKey,
@@ -994,28 +993,6 @@ async function keepBeforeUpdate(migrations: string[]): Promise<void> {
   console.warn(JSON.stringify({ event: 'copy_migrated', migrations }));
 }
 
-/**
- * Whether this device has saved no full backup for BACKUP_DUE_DAYS. The backup is the only copy that outlives the
- * Cloudflare account or damage found after 30 days (docs/runbooks/restore.md), and nothing else reminds the person.
- * Counted per device, on its saved copy: a copy kept in memory only asks nothing. A copy with no count yet starts it
- * now (saved with the copy).
- */
-export function backupDue(now: number): boolean {
-  if (!record) return false;
-  if (!record.backup) record = { ...record, backup: { at: null, since: now } };
-  const last = record.backup!.at ?? record.backup!.since;
-  return now - last > BACKUP_DUE_DAYS * 86_400_000;
-}
-
-/** A full backup was saved on this device (Settings → Backup). */
-export async function backupSaved(): Promise<void> {
-  if (!record) return;
-  const now = Date.now();
-  record = { ...record, backup: { at: now, since: record.backup?.since ?? now } };
-  await saveRecord(record).catch(() => undefined);
-  setCopy({ backupDue: false });
-}
-
 /** When the copy from before the last update was kept, if it still is (Settings → Backup). */
 export function beforeUpdateAt(): number | null {
   return record?.beforeUpdate?.at ?? null;
@@ -1091,7 +1068,6 @@ export function syncNow(opts: { quiet?: boolean } = {}): Promise<void> {
         ...(getCopy().why ? { why: null } : {}),
         ...(getCopy().rebuilding ? { rebuilding: false } : {}),
         ...(sameDiffer(getCopy().differs, r.differs) ? {} : { differs: r.differs ?? null }),
-        ...(getCopy().backupDue === backupDue(Date.now()) ? {} : { backupDue: backupDue(Date.now()) }),
       });
       if (r.lost) window.dispatchEvent(new CustomEvent('ledgerline:edits-refused', { detail: r.lost }));
       // The log moved on: the notices are read again now, not only every 5 minutes (screens/SealedNotices.tsx).
