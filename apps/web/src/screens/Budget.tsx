@@ -243,7 +243,7 @@ export function BudgetScreen() {
   // This month's "has started" card: it decides itself whether to show (nothing assigned yet, or just filled).
   const newMonth = month === b.currentMonth && !empty;
   // Ready to Assign below zero has its own banner (OverAssigned), so it isn't counted again here.
-  // Two devices that showed different numbers (D-116) count as one more, and so do an overdue backup and each bank
+  // Two devices that showed different numbers (D-116) count as one more, and so does each bank
   // that hasn't synced for a day (DeviceAttention.tsx).
   const count =
     b.attention.filter((a) => a.section !== 'Low' && a.section !== 'Ready to Assign').length +

@@ -5,7 +5,7 @@
 // saved the same way (copy.ts keepBeforeUpdate): the one way back from a migration that went wrong.
 import { useState } from 'react';
 import { confirmItsYou, saveFile } from '../../api/client';
-import { backupSaved, beforeUpdateAt, beforeUpdateBytes, checkRecoveryKey, copyBytes } from '../../copy/copy';
+import { beforeUpdateAt, beforeUpdateBytes, checkRecoveryKey, copyBytes } from '../../copy/copy';
 import { budgetDateTime } from '../../lib/dates';
 import { sealedBackupFile } from '../../keys/backup';
 import { WayInError } from '../../keys/budget';
@@ -58,7 +58,6 @@ export function DeviceBackup() {
         );
         setTyped('');
       }
-      if (!before) await backupSaved();
       setDone(true);
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'Something went wrong. Try again.');
